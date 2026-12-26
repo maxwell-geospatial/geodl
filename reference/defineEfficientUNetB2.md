@@ -1,4 +1,4 @@
-# defineEfficientUNetB2
+# Define a UNet model with an EfficientNet-B2 encoder
 
 Define a UNet architecture for geospatial semantic segmentation with an
 EfficientNet-B2 backbone.
@@ -51,10 +51,10 @@ defineEfficientUNetB2(
 - avgImNetWeights:
 
   TRUE or FALSE. If three predictor variables are provided and ImageNet
-  weights are used, whether or not to use the original weights or
-  average them. If the input has more or fewer than 3 channels, the stem
-  weights are always averaged regardless of this argument. Default is
-  FALSE.
+  weights are used, whether to average the stem weights (TRUE) or use
+  the original weights (FALSE). If the input has more or fewer than 3
+  channels, the stem weights are always averaged regardless of this
+  argument. Default is FALSE.
 
 - actFunc:
 
@@ -131,3 +131,15 @@ input image as its skip connection, matching the design of
 ImageNet weights when the input channel count differs from 3, replace
 the bottleneck with an ASPP module, add attention gates along the skip
 connections, freeze the encoder, and enable deep supervision.
+
+The model instance has the following methods:
+
+- `load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)` loads
+  a saved state dictionary (e.g., a file written by
+  [`callback_save_model_state_dict`](https://wvview.org/geodl/reference/callback_save_model_state_dict.md))
+  into the full model or only the encoder.
+
+- `freeze_encoder(freeze = TRUE)` freezes or unfreezes the encoder.
+
+- `get_param_groups(stageLRs)` returns optimizer parameter groups with a
+  learning rate for each stage.

@@ -1,4 +1,4 @@
-# defineMobileUNet
+# Define a UNet model with a MobileNet-v2 encoder
 
 Define a UNet architecture for geospatial semantic segmentation with a
 MobileNet-v2 backbone.
@@ -36,19 +36,21 @@ defineMobileUNet(
 
 - pretrainedEncoder:
 
-  TRUE or FALSE. Whether or not to initialized using pre-trained
-  ImageNet weights for the MobileNet-v2 encoder. Default is TRUE.
+  TRUE or FALSE. Whether or not to initialize using pre-trained ImageNet
+  weights for the MobileNet-v2 encoder. Default is TRUE.
 
 - freezeEncoder:
 
-  TRUE or FALSE. Whether or not to freeze the encoder during training. T
-  he default is TRUE. If TRUE, only the decoder component is trained.
+  TRUE or FALSE. Whether or not to freeze the encoder during training.
+  The default is TRUE. If TRUE, only the decoder component is trained.
 
 - avgImNetWeights:
 
   TRUE or FALSE. If three predictor variables are provided and ImageNet
-  weights are used, whether or not to use the original weights or
-  average them. Default is FALSE.
+  weights are used, whether to average the weights in the first layer
+  (TRUE) or use the original weights (FALSE). If the number of predictor
+  variables is not three, the weights are always averaged regardless of
+  this argument. Default is FALSE.
 
 - actFunc:
 
@@ -73,8 +75,8 @@ defineMobileUNet(
 
 - dcChn:
 
-  Vector of 4 integers defining the number of output feature maps for
-  each of the 4 decoder blocks. Default is 128, 64, 32, and 16.
+  Vector of 5 integers defining the number of output feature maps for
+  each of the 5 decoder blocks. Default is 256, 128, 64, 32, and 16.
 
 - negative_slope:
 
@@ -91,7 +93,7 @@ defineMobileUNet(
 
 ## Value
 
-ModileUNet model instance as torch nn_module
+MobileUNet model instance as torch nn_module.
 
 ## Details
 
@@ -102,8 +104,20 @@ available
 This architecture has 6 blocks in the encoder (including the bottleneck)
 and 5 blocks in the decoder. The user is able to implement deep
 supervision (useDS = TRUE) and attention gates along the skip
-connections (useAttn = TRUE). If ImageNet weights are used and more then
-three predictor variables are provided, ImageNet weights in the layer of
-the encoder block are averaged. If three channels or predictor variables
-are provided, the user can specify to user the ImageNet weights or
-average them.
+connections (useAttn = TRUE). If ImageNet weights are used and the
+number of predictor variables is not three, the ImageNet weights in the
+first layer of the encoder are averaged. If three channels or predictor
+variables are provided, the user can choose to use the original ImageNet
+weights or average them.
+
+The model instance has the following methods:
+
+- `load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)` loads
+  a saved state dictionary (e.g., a file written by
+  [`callback_save_model_state_dict`](https://wvview.org/geodl/reference/callback_save_model_state_dict.md))
+  into the full model or only the encoder.
+
+- `freeze_encoder(freeze = TRUE)` freezes or unfreezes the encoder.
+
+- `get_param_groups(stageLRs)` returns optimizer parameter groups with a
+  learning rate for each stage.

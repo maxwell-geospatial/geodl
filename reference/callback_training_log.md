@@ -1,4 +1,4 @@
-# callback_training_log
+# Log learning rates and loss weights
 
 Log per-epoch learning rates and deep supervision weights to a CSV file.
 

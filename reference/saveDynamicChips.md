@@ -1,4 +1,4 @@
-# saveDynamicChips
+# Save dynamically generated chips to disk
 
 Save chips meant to be generated dynamically to disk.
 
@@ -27,7 +27,7 @@ saveDynamicChips(
 
 - cellSize:
 
-  cell size of input and output data. Default is 1 m.
+  cell size of input and output data in map units. Default is 1.
 
 - outDir:
 

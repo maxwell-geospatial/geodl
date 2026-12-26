@@ -1,4 +1,4 @@
-# addCoordNoise
+# Add random noise to point locations
 
 Add random positional noise to point geometries.
 

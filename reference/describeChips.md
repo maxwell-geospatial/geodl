@@ -1,6 +1,6 @@
-# describeChips
+# Summarize image chips and masks
 
-Generate data frame of band summary statistics and class pixel counts
+Generate band summary statistics and class pixel counts
 
 ## Usage
 
@@ -36,8 +36,7 @@ describeChips(
 - mode:
 
   Either "All", "Positive", or "Divided". This should match the settings
-  used in the makeChips() function or be set to "All" if
-  makeChipsMultiClass() is used. Default is "All".
+  used in the makeChips() function. Default is "All".
 
 - subSample:
 
@@ -69,14 +68,14 @@ describeChips(
 
 - sampsPerChip:
 
-  If subSamplePix is TRUE, this parameters specifies the number of
-  random pixels to sample per chip. The default is 100. If subSamplePix
-  is set to FALSE, this parameter is ignored.
+  If subSamplePix is TRUE, this parameter specifies the number of random
+  pixels to sample per chip. The default is 100. If subSamplePix is set
+  to FALSE, this parameter is ignored.
 
 ## Value
 
 List object containing the summary metrics for each band in the
-\$ImageStats object and the count of pixels by class in the \$maskStats
+\$ImageStats object and the count of pixels by class in the \$mskStats
 object.
 
 ## Details
@@ -84,9 +83,9 @@ object.
 This function generates a set of summary metrics from image chips and
 associated masks stored in a directory. For each band, the minimum,
 median, mean, maximum, and standard deviation are returned (along with
-some other metrics). For mask data, the count of pixels in each class
-are returned. These summarizations can be useful for data normalization
-and determining class weightings in loss calculations.
+some other metrics). For mask data, the count of pixels in each class is
+returned. These summaries can be useful for data normalization and
+determining class weightings in loss calculations.
 
 ## Examples
 

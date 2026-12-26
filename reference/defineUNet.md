@@ -1,4 +1,4 @@
-# defineUNet
+# Define a UNet model
 
 Define a UNet architecture for geospatial semantic segmentation.
 
@@ -172,7 +172,7 @@ defineUNet(
 
 ## Value
 
-Unet model instance as torch nn_module
+UNet model instance as torch nn_module.
 
 ## Details
 
@@ -185,20 +185,20 @@ Each encoder block, each decoder block, and the bottleneck can
 independently use one of several block implementations via `encBlocks`,
 `decBlocks`, and `btnBlock`:
 
-- `"double"` — the standard double 3x3 convolution block (default
+- `"double"` - the standard double 3x3 convolution block (default
   everywhere). Becomes a residual double convolution block when
   `useRes = TRUE`.
 
-- `"dws"` — a double convolution block whose second 3x3 convolution is
+- `"dws"` - a double convolution block whose second 3x3 convolution is
   replaced with a depthwise separable convolution (`dwsDoubleConv`).
   Becomes a residual variant (`dwsDoubleConvR`) when `useRes = TRUE`.
 
-- `"convnext"` — a ConvNeXt-style block (depthwise 7x7, LayerNorm, 1x1
+- `"convnext"` - a ConvNeXt-style block (depthwise 7x7, LayerNorm, 1x1
   inverted-bottleneck expansion, GELU, 1x1 projection, residual;
   `doubleConvBlkCNX`). Always residual and always GELU, so `useRes` and
   `actFunc` do not affect these blocks.
 
-- `"aspp"` — (`btnBlock` only) a modified atrous spatial pyramid pooling
+- `"aspp"` - (`btnBlock` only) a modified atrous spatial pyramid pooling
   module for multi-scale context.
 
 Users can also choose to (1) replace all ReLU activation functions with
@@ -211,3 +211,15 @@ ASPP bottleneck (`useRes`), and/or (6) implement deep supervision using
 predictions generated at each stage in the decoder (`useDS`). Because
 CBAM already performs both channel and spatial recalibration, setting
 `useCBAM = TRUE` forces `useSE` and `useAttn` to FALSE.
+
+The model instance has the following methods:
+
+- `load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)` loads
+  a saved state dictionary (e.g., a file written by
+  [`callback_save_model_state_dict`](https://wvview.org/geodl/reference/callback_save_model_state_dict.md))
+  into the full model or only the encoder.
+
+- `freeze_encoder(freeze = TRUE)` freezes or unfreezes the encoder.
+
+- `get_param_groups(stageLRs)` returns optimizer parameter groups with a
+  learning rate for each stage.

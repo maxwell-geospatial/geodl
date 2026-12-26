@@ -1,4 +1,4 @@
-# setSeed
+# Set the random seed for R and torch
 
 Set a global random seed for reproducible geodl workflows.
 
@@ -36,9 +36,9 @@ The following sources of randomness are covered:
 
 - Data augmentation:
 
-  [`defineSegDataSet()`](https://maxwell-geospatial.github.io/geodl/reference/defineSegDataSet.md)
+  [`defineSegDataSet()`](https://wvview.org/geodl/reference/defineSegDataSet.md)
   and
-  [`defineDynamicSegDataSet()`](https://maxwell-geospatial.github.io/geodl/reference/defineDynamicSegDataSet.md)
+  [`defineDynamicSegDataSet()`](https://wvview.org/geodl/reference/defineDynamicSegDataSet.md)
   choose which augmentations to apply and their magnitudes with base R
   functions ([`runif()`](https://rdrr.io/r/stats/Uniform.html),
   [`sample()`](https://rdrr.io/r/base/sample.html),
@@ -59,7 +59,7 @@ The following sources of randomness are covered:
 
 **Call this before** creating the dataset, dataloader, and model, and
 before calling
-[`luz::fit()`](https://generics.r-lib.org/reference/fit.html) — any
+[`luz::fit()`](https://generics.r-lib.org/reference/fit.html) since any
 random draws that occur before seeding will not be reproducible.
 
 When

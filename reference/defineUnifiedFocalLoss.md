@@ -1,4 +1,4 @@
-# defineUnifiedFocalLoss
+# Define a unified focal loss
 
 Define a loss for semantic segmentation using a modified unified focal
 loss framework as a subclass of torch::nn_module()
@@ -35,7 +35,7 @@ defineUnifiedFocalLoss(
 
 - nCls:
 
-  Number of classes being differentiated.
+  Number of classes being differentiated. Default is 3.
 
 - cropFactorMsk:
 
@@ -62,8 +62,9 @@ defineUnifiedFocalLoss(
   Parameter that controls weighting applied to difficult-to-predict
   pixels (for distribution-based losses) or difficult-to-predict classes
   (for region-based losses). Smaller values increase the weight applied
-  to difficult samples or classes. Default is 1, or no focal weighting
-  is applied. Value must be less than or equal to 1 and larger than 0.
+  to difficult samples or classes. A value of 1 equates to no focal
+  weighting. Value must be less than or equal to 1 and larger than 0.
+  Default is 0.5.
 
 - delta:
 
@@ -103,7 +104,9 @@ defineUnifiedFocalLoss(
 
   TRUE or FALSE. Whether to apply distance-to-class-boundary weights
   during loss computation. When TRUE a `dist` tensor must be supplied to
-  `forward`. Default is FALSE.
+  `forward` or, when training with luz, provided using
+  [`callback_edge_dist`](https://wvview.org/geodl/reference/callback_edge_dist.md).
+  Default is FALSE.
 
 - prioritizeEdge:
 
@@ -111,7 +114,7 @@ defineUnifiedFocalLoss(
   receive the higher weight. If TRUE (default), pixels near class
   boundaries (small distance) receive `maxWght` and pixels far from
   boundaries receive `minWght`. If FALSE, the weighting is reversed so
-  that non-edge pixels are emphasised.
+  that non-edge pixels are emphasized.
 
 - edgeMode:
 
@@ -164,11 +167,13 @@ defineUnifiedFocalLoss(
   and can give better gradient signal to under-represented classes under
   severe class imbalance. Note that if a class has no pixels in a given
   batch its contribution is effectively zero for that step, consistent
-  with the behaviour of the region-based loss.
+  with the behavior of the region-based loss.
 
 - device:
 
-  Define device being used for computation. Define using torch_device().
+  Device being used for computation. Can be a string or be defined using
+  torch::torch_device(). Default is "cuda". Use "cpu" if a CUDA-enabled
+  GPU is not available.
 
 ## Value
 
@@ -232,7 +237,9 @@ passed as the third argument to `forward(pred, target, dist)`. The
 tensor should have shape (N, 1, H, W) and contain the per-pixel
 distances produced by `makeBoundaryDistance`, stacked into a batch.
 Pixels at a class boundary have distance 0; distance increases away from
-boundaries.
+boundaries. luz only passes the predictions and target to the loss, so
+`callback_edge_dist` must be included in the list of callbacks when
+training with luz. An error is raised if no distances are available.
 
 Three edge-weighting modes are available via `edgeMode`:
 
@@ -246,7 +253,7 @@ Three edge-weighting modes are available via `edgeMode`:
   `minWght` to `maxWght` (when `prioritizeEdge = FALSE`). Beyond
   `distThreshold` the weight is clamped to the far-end value.
 
-- `"gaussian"`: weight follows a Gaussian curve centred at distance 0.
+- `"gaussian"`: weight follows a Gaussian curve centered at distance 0.
   The curve uses sigma = distThreshold / 3 so that the weight is
   approximately `minWght` at `distThreshold` and falls to exactly
   `minWght` beyond it. Direction is controlled by `prioritizeEdge` as

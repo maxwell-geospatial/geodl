@@ -1,6 +1,6 @@
-# checkDymamicChips
+# Check chips defined for dynamic generation
 
-Generate a dataframe of summary infformation for each chip defined using
+Generate a dataframe of summary information for each chip defined using
 makeDynamicChipsSF().
 
 ## Usage
@@ -21,7 +21,7 @@ checkDynamicChips(chipsSF, chipSize = 512, cellSize = 1)
 
 - cellSize:
 
-  Cells size of input data. Default is 1 m.
+  Cell size of input data in map units. Default is 1.
 
 ## Value
 

@@ -1,6 +1,6 @@
-# plotTrainingSchedule
+# Plot learning rate and loss weight schedules
 
-Visualise per-stage base learning rates, an optional LR scheduler trace,
+Visualize per-stage base learning rates, an optional LR scheduler trace,
 and deep supervision weight decay without running a training loop.
 
 ## Usage
@@ -54,7 +54,7 @@ plotTrainingSchedule(
 
 - scheduler:
 
-  Optional named list specifying an LR scheduler to visualise. Must
+  Optional named list specifying an LR scheduler to visualize. Must
   contain at least `type` (`"cosine_annealing"`, `"one_cycle"`, or
   `"step"`). See Details for per-type parameters.
 
@@ -69,7 +69,7 @@ epoch-by-weight values when `initialWeights` is supplied).
 
 Produces up to three panels depending on inputs. The left panel always
 shows a bar chart of per-stage base learning rates. When `scheduler` is
-supplied a centre panel shows the effective learning rate curve over all
+supplied a center panel shows the effective learning rate curve over all
 epochs. When `initialWeights` is supplied a right panel shows how each
 deep supervision weight evolves over epochs, replicating the exact decay
 applied by `callback_ds_weight_decay`.

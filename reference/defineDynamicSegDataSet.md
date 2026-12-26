@@ -1,4 +1,4 @@
-# defineDynamicSegDataSet
+# Define a dataset using dynamically generated chips
 
 Instantiate a subclass of torch::dataset() for geospatial semantic
 segmentation using dynamically generated chips
@@ -75,7 +75,7 @@ defineDynmamicSegDataSet(
 
 - cellSize:
 
-  Cells size of input data. Default is 1 m.
+  Cell size of input data in map units. Default is 2.
 
 - normalize:
 
@@ -98,13 +98,13 @@ defineDynmamicSegDataSet(
 - mskAdd:
 
   Value to add to mask class numeric codes. For example, if class
-  indices start are 0, 1 can be added so that indices start at 1.
-  Default is 0 (return original class codes). Note that several other
-  functions in this package have a zeroStart parameter. If class codes
-  start at 0, this argument should be set to TRUE. If they start at 1,
-  this argument should be set to FALSE. The importance of this arises
-  from the use of one-hot encoding internally, which requires that class
-  indices start at 1.
+  indices start at 0, 1 can be added so that indices start at 1. Default
+  is 0 (return original class codes). Note that several other functions
+  in this package have a zeroStart parameter. In those functions,
+  zeroStart should be set to TRUE if the class codes returned by the
+  dataset start at 0 or FALSE if they start at 1. The importance of this
+  arises from the use of one-hot encoding internally, which requires
+  that class indices start at 1.
 
 - bands:
 
@@ -126,13 +126,13 @@ defineDynmamicSegDataSet(
 - doAugs:
 
   TRUE or FALSE. Whether or not to apply data augmentations to combat
-  overfitting. If FALSE, all augmentations parameters are ignored. Data
+  overfitting. If FALSE, all augmentation parameters are ignored. Data
   augmentations are generally only applied to the training set. Default
   is FALSE.
 
 - maxAugs:
 
-  0 to 7. Maximum number of random augmentations to apply. Default is 0
+  0 to 8. Maximum number of random augmentations to apply. Default is 0
   or no augmentations. Must be changed if augmentations are desired.
 
 - probVFlip:
@@ -182,7 +182,7 @@ defineDynmamicSegDataSet(
 
   Vector of smallest and largest brightness adjustment factors. Random
   value will be selected between these extremes. The default is 0.8 to
-  1.2. Can be any non negative number. For example, 0 gives a black
+  1.2. Can be any non-negative number. For example, 0 gives a black
   image, 1 gives the original image, and 2 increases the brightness by a
   factor of 2.
 
@@ -190,7 +190,7 @@ defineDynmamicSegDataSet(
 
   Vector of smallest and largest contrast adjustment factors. Random
   value will be selected between these extremes. The default is 0.8 to
-  1.2. Can be any non negative number. For example, 0 gives a solid gray
+  1.2. Can be any non-negative number. For example, 0 gives a solid gray
   image, 1 gives the original image, and 2 increases the contrast by a
   factor of 2.
 
@@ -199,7 +199,7 @@ defineDynmamicSegDataSet(
   Vector of smallest and largest gamma values and gain value for a total
   of 3 values. Random value will be selected between these extremes. The
   default gamma value range is 0.8 to 1.2 and the default gain is 1. The
-  gain is not randomly altered, only the gamma. Non negative real
+  gain is not randomly altered, only the gamma. Non-negative real
   number. A gamma larger than 1 makes the shadows darker while a gamma
   smaller than 1 makes dark regions lighter.
 
@@ -221,21 +221,24 @@ defineDynmamicSegDataSet(
 
 ## Value
 
-A dataset object that can be provided to torch::dataloader().
+A dataset object that can be provided to torch::dataloader(). Each item
+is a named list with elements `image` and `mask`.
 
 ## Details
 
 This function instantiates a subclass of torch::dataset() that
-dynmaically generates chips using the output from makeDynamicChipsSF().
+dynamically generates chips using the output from makeDynamicChipsSF().
 Can also define random augmentations to combat overfitting. Note that
 horizontal and vertical flips will affect the alignment of the image and
 associated mask chips. As a result, the same augmentation will be
 applied to both the image and the mask. Changes in brightness, contrast,
 gamma, hue, and saturation will not be applied to the masks since
 alignment is not impacted by these transformations. Predictor variables
-are generated with three dimensions (channel/variable, width, height)
+are generated with three dimensions (channel/variable, height, width)
 regardless of the number of channels/variables. Masks are generated as
-three dimensional tensors (class index, width, height).
+three-dimensional tensors with a single channel of class indices (1,
+height, width). Cells that are not inside of a polygon have a class code
+of 0 before mskAdd is applied.
 
 `defineDynmamicSegDataSet()` is a misspelled alias retained for backward
 compatibility. Use `defineDynamicSegDataSet()` instead.

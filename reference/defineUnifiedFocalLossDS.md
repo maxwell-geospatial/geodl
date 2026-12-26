@@ -1,4 +1,4 @@
-# defineUnifiedFocalLossDS
+# Define a unified focal loss for deep supervision
 
 Define a loss for geospatial semantic segmentation using a modified
 unified focal loss framework as a subclass of torch::nn_module() when
@@ -38,7 +38,7 @@ defineUnifiedFocalLossDS(
 
 - nCls:
 
-  Number of classes being differentiated.
+  Number of classes being differentiated. Default is 3.
 
 - cropFactorMsk:
 
@@ -60,10 +60,10 @@ defineUnifiedFocalLossDS(
 - weight_env:
 
   Optional environment created by
-  [`make_ds_weights()`](https://maxwell-geospatial.github.io/geodl/reference/make_ds_weights.md).
+  [`make_ds_weights()`](https://wvview.org/geodl/reference/make_ds_weights.md).
   When supplied, the loss reads `weight_env$values` on every forward
   pass so that
-  [`callback_ds_weight_decay()`](https://maxwell-geospatial.github.io/geodl/reference/callback_ds_weight_decay.md)
+  [`callback_ds_weight_decay()`](https://wvview.org/geodl/reference/callback_ds_weight_decay.md)
   can decay the auxiliary weights during training without rebuilding the
   loss. Takes precedence over `dsWghts`. Default is `NULL`.
 
@@ -82,8 +82,9 @@ defineUnifiedFocalLossDS(
   Parameter that controls weighting applied to difficult-to-predict
   pixels (for distribution-based losses) or difficult-to-predict classes
   (for region-based losses). Smaller values increase the weight applied
-  to difficult samples or classes. Default is 1, or no focal weighting
-  is applied. Value must be less than or equal to 1 and larger than 0.
+  to difficult samples or classes. A value of 1 equates to no focal
+  weighting. Value must be less than or equal to 1 and larger than 0.
+  Default is 0.5.
 
 - delta:
 
@@ -123,7 +124,9 @@ defineUnifiedFocalLossDS(
 
   TRUE or FALSE. Whether to apply distance-to-class-boundary weights
   during loss computation. When TRUE a `dist` tensor must be supplied to
-  `forward`. Default is FALSE.
+  `forward` or, when training with luz, provided using
+  [`callback_edge_dist`](https://wvview.org/geodl/reference/callback_edge_dist.md).
+  Default is FALSE.
 
 - prioritizeEdge:
 
@@ -176,7 +179,9 @@ defineUnifiedFocalLossDS(
 
 - device:
 
-  Define device being used for computation. Define using torch_device().
+  Device being used for computation. Can be a string or be defined using
+  torch::torch_device(). Default is "cuda". Use "cpu" if a CUDA-enabled
+  GPU is not available.
 
 ## Value
 
@@ -227,7 +232,8 @@ focal weighted cross entropy loss, Dice loss, focal Dice loss, Tversky
 loss, and focal Tversky loss.
 
 When `useEdgeDist = TRUE` a distance-to-class-boundary tensor must be
-passed as the third argument to `forward(pred, target, dist)`. The same
+passed as the third argument to `forward(pred, target, dist)` or, when
+training with luz, provided using `callback_edge_dist`. The same
 distance tensor is applied to all decoder-output losses. See
 `defineUnifiedFocalLoss` for a full description of the edge-distance
 weighting options.

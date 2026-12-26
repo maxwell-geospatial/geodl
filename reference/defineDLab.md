@@ -1,4 +1,4 @@
-# defineDLab
+# Define a DeepLabv3+-style model
 
 Define a DeepLabv3+-style encoder-ASPP-decoder architecture for
 geospatial semantic segmentation.
@@ -103,7 +103,7 @@ defineDLab(
 
 ## Value
 
-DLab model instance as torch nn_module
+DLab model instance as torch nn_module.
 
 ## Details
 

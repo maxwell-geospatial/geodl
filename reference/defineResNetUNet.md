@@ -1,4 +1,4 @@
-# defineResNetUNet
+# Define a UNet model with a ResNet encoder
 
 Define a UNet architecture for geospatial semantic segmentation with a
 ResNet backbone.
@@ -104,7 +104,7 @@ ResNetUNet model instance as torch nn_module.
 
 Define a UNet architecture with a torchvision ResNet encoder (ResNet-18,
 -34, -50, -101, or -152), following the same design as
-[`defineMobileUNet`](https://maxwell-geospatial.github.io/geodl/reference/defineMobileUNet.md):
+[`defineMobileUNet`](https://wvview.org/geodl/reference/defineMobileUNet.md):
 5 encoder stages (the shallowest is an identity pass-through of the
 input image, so the final decoder block skips from the raw input), a
 bottleneck, and 5 decoder blocks with transpose-convolution upsampling.
@@ -121,3 +121,15 @@ If ImageNet weights are used and the number of input channels differs
 from 3, or if `avgImNetWeights = TRUE`, the stem convolution weights are
 averaged over the input-channel dimension and expanded to `inChn`
 channels.
+
+The model instance has the following methods:
+
+- `load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)` loads
+  a saved state dictionary (e.g., a file written by
+  [`callback_save_model_state_dict`](https://wvview.org/geodl/reference/callback_save_model_state_dict.md))
+  into the full model or only the encoder.
+
+- `freeze_encoder(freeze = TRUE)` freezes or unfreezes the encoder.
+
+- `get_param_groups(stageLRs)` returns optimizer parameter groups with a
+  learning rate for each stage.

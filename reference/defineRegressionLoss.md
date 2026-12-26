@@ -1,4 +1,4 @@
-# defineRegressionLoss
+# Define a regression loss
 
 Define a regression loss function for use in a luz training loop.
 
@@ -19,7 +19,7 @@ defineRegressionLoss(type = "mse", delta = 1, reduction = "mean")
 
   Positive numeric scalar controlling the quadratic-to-linear transition
   in the Huber loss. Residuals with absolute value below `delta` are
-  penalised quadratically; those above are penalised linearly. Ignored
+  penalized quadratically; those above are penalized linearly. Ignored
   for all other loss types. Default is `1.0`.
 
 - reduction:
@@ -50,7 +50,7 @@ The four supported loss types are:
 - `"mse"`:
 
   Mean Squared Error. \$\$\frac{1}{n}\sum\_{i}(\hat{y}\_i - y_i)^2\$\$
-  Penalises large errors quadratically. Sensitive to outliers because
+  Penalizes large errors quadratically. Sensitive to outliers because
   the squared term magnifies large residuals.
 
 - `"mae"`:
@@ -74,7 +74,7 @@ The four supported loss types are:
   Log-Cosh loss. \$\$\frac{1}{n}\sum\_{i}\log\\\bigl(\cosh(\hat{y}\_i -
   y_i)\bigr)\$\$ Approximates \\\tfrac{1}{2}r^2\\ for small residuals
   and \\\|r\| - \log 2\\ for large residuals. Doubly differentiable
-  everywhere, which benefits second-order optimisers and produces very
+  everywhere, which benefits second-order optimizers and produces very
   smooth loss surfaces. Computed in a numerically stable form: \\\|r\| +
   \log(1 + e^{-2\|r\|}) - \log 2\\.
 

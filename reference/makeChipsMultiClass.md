@@ -1,8 +1,8 @@
-# makeChipsMultiClass
+# Make multiclass image chips and masks (deprecated)
 
 Deprecated. Use
-[`makeChips`](https://maxwell-geospatial.github.io/geodl/reference/makeChips.md)
-with `mode = "Positive"` instead.
+[`makeChips`](https://wvview.org/geodl/reference/makeChips.md) with
+`mode = "Positive"` instead.
 
 ## Usage
 
@@ -62,8 +62,8 @@ returned.
 ## Details
 
 This function is a deprecated wrapper around
-[`makeChips`](https://maxwell-geospatial.github.io/geodl/reference/makeChips.md).
-It will be removed in a future version. Replace calls of the form:
+[`makeChips`](https://wvview.org/geodl/reference/makeChips.md). It will
+be removed in a future version. Replace calls of the form:
 
 `makeChipsMultiClass(image, mask, ...)`
 
@@ -75,7 +75,7 @@ with:
 
 ``` r
 if (FALSE) { # \dontrun{
-# Deprecated — use makeChips() instead:
+# Deprecated. Use makeChips() instead:
 makeChips(image = "INPUT IMAGE NAME AND PATH",
           mask = "INPUT RASTER MASK NAME AND PATH",
           n_channels = 3,

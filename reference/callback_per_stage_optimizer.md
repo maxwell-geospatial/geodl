@@ -1,4 +1,4 @@
-# callback_per_stage_optimizer
+# Use per-stage learning rates
 
 Replace the luz optimizer with per-stage parameter groups at the start
 of training.
@@ -34,11 +34,11 @@ model at the start of `fit()` and replaces the default flat-parameter
 optimizer with one built from the per-stage parameter groups. This
 allows different learning rates to be assigned to different stages of
 the network when using models that support `stageLRs` (e.g.
-`defineUNet`, `defineMobileUNet`, `defineUNet3p`,
-`defineEfficientUNetB2`).
+`defineUNet`, `defineMobileUNet`, `defineResNetUNet`, `defineUNet3p`,
+and `defineEfficientUNetB2`).
 
 This callback must be placed **before** any learning rate scheduler
-callback in the `callbacks` list so that the scheduler is initialised
+callback in the `callbacks` list so that the scheduler is initialized
 against the per-stage optimizer rather than the original flat one.
 
 When using

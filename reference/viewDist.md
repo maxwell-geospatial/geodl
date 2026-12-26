@@ -1,6 +1,6 @@
-# viewDist
+# View boundary distances and edge weights
 
-Visualise a mini-batch of image chips, masks, distance-to-boundary
+Visualize a mini-batch of image chips, masks, distance-to-boundary
 grids, and the resulting edge-weight surface for a DataLoader that
 supplies distance grids.
 
@@ -63,7 +63,7 @@ viewDist(
 
 - cColors:
 
-  Character vector of display colours for the mask panel, in the same
+  Character vector of display colors for the mask panel, in the same
   order as `cCodes`.
 
 - edgeMode:
@@ -134,7 +134,7 @@ The weight surface mirrors the three modes available in
 
 - `"gaussian"`:
 
-  Weight follows a Gaussian curve centred at distance 0 with sigma =
+  Weight follows a Gaussian curve centered at distance 0 with sigma =
   distThreshold / 3, so the weight equals approximately `minWght` at the
   threshold and is clamped to `minWght` beyond it (when
   `prioritizeEdge = TRUE`).

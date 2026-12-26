@@ -1,4 +1,4 @@
-# callback_ds_weight_decay
+# Decay deep supervision loss weights
 
 Decay ancillary deep supervision loss weights during luz training.
 
@@ -13,7 +13,7 @@ callback_ds_weight_decay(weight_env, decay = "linear", primary_only_frac = 0.1)
 - weight_env:
 
   A weight environment created by `make_ds_weights` and shared with
-  `ds_loss`.
+  `defineUnifiedFocalLossDS`.
 
 - decay:
 

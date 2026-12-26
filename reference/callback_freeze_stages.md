@@ -1,4 +1,4 @@
-# callback_freeze_stages
+# Freeze model stages during training
 
 Progressively freeze model stage parameters during training.
 
@@ -37,12 +37,14 @@ Once frozen, a component's parameters receive no gradient and are not
 updated by the optimizer for the remainder of training.
 
 Component names must match the submodule field names used inside the
-model. For `defineUNet` and `defineUNet3p` the stage names are `"e1"`,
-`"e2"`, `"e3"`, `"e4"`, `"btn"`, `"d1"`, `"d2"`, `"d3"`, `"d4"`. For
-`defineMobileUNet` and `defineEfficientUNetB2` there are five encoder
-stages (`"e1"` through `"e5"`) and five decoder stages (`"d1"` through
-`"d5"`). Attention gate and squeeze-and-excitation submodules (`"ag1"`,
-`"se1"`, etc.) can also be named.
+model. For `defineUNet` the stage names are `"e1"`, `"e2"`, `"e3"`,
+`"e4"`, `"btn"`, `"d1"`, `"d2"`, `"d3"`, `"d4"`. For `defineUNet3p` they
+are `"encoder1"` through `"encoder4"`, `"btn"`, and `"d1Blk"` through
+`"d4Blk"`. For `defineMobileUNet`, `defineResNetUNet`, and
+`defineEfficientUNetB2` there are five encoder stages (`"e1"` through
+`"e5"`) and five decoder stages (`"d1"` through `"d5"`). Attention gate
+and squeeze-and-excitation submodules (`"ag1"`, `"se1"`, etc.) can also
+be named.
 
 Freezing takes effect at the **end** of the specified epoch, so frozen
 components are inactive from the following epoch onward. A message is

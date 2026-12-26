@@ -2,7 +2,7 @@ pandoc: 3.8.3
 pkgdown: 2.2.1
 pkgdown_sha: ~
 articles: {}
-last_built: 2026-10-21T00:54Z
+last_built: 2026-12-26T18:17Z
 urls:
-  reference: https://maxwell-geospatial.github.io/geodl/reference
-  article: https://maxwell-geospatial.github.io/geodl/articles
+  reference: https://wvview.org/geodl/reference
+  article: https://wvview.org/geodl/articles

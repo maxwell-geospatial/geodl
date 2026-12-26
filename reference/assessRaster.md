@@ -1,4 +1,4 @@
-# assessRaster
+# Assess predictions using raster grids
 
 Assess semantic segmentation model using categorical raster grids
 (wall-to-wall reference data and predictions)
@@ -10,8 +10,9 @@ assessRaster(
   reference,
   predicted,
   multiclass = TRUE,
-  mappings = levels(as.factor(reference)),
-  decimals = 4
+  mappings = NULL,
+  decimals = 4,
+  cCodes = NULL
 )
 ```
 
@@ -23,7 +24,7 @@ assessRaster(
 
 - predicted:
 
-  SpatRaster object of reference class codes/indices.
+  SpatRaster object of predicted class codes/indices.
 
 - multiclass:
 
@@ -45,6 +46,13 @@ assessRaster(
   Number of decimal places to return for assessment metrics. Default is
   4.
 
+- cCodes:
+
+  Optional vector of numeric class codes in the same order as mappings.
+  Only needed if a class does not occur in either raster. By default,
+  all codes that occur in at least one of the rasters are used in
+  ascending order.
+
 ## Value
 
 List object containing the resulting metrics and ancillary information.
@@ -62,9 +70,9 @@ F1-score, macroPA = macro-averaged class aggregated producer's accuracy
 or recall, and macroUA = macro-averaged class aggregated user's accuracy
 or precision), class-level user's accuracies or precisions
 (\$userAccuracies), class-level producer's accuracies or recalls
-(\$producerAccuracies), and class-level F1-scores (\$F1Scores). For a
+(\$producerAccuracies), and class-level F1-scores (\$f1Scores). For a
 binary case, the \$Classes, \$referenceCounts, \$predictionCounts, and
-\$confusionMatrix objects are also returned; however, the \$aggMets
+\$confusionMatrix objects are also returned; however, the \$aggMetrics
 object is replaced with \$Mets, which stores the following metrics:
 overall accuracy, recall, precision, specificity, negative predictive
 value (NPV), and F1-score. For binary cases, the second class is assumed
@@ -74,8 +82,6 @@ to be the positive case.
 
 ``` r
 if(requireNamespace("terra", quietly = TRUE)){
-require(torch)
-require(terra)
 #Multiclass example
 
 #Generate example data as SpatRasters
@@ -106,9 +112,6 @@ metsOut <- assessRaster(reference=ref,
 
 print(metsOut)
 }
-#> Loading required package: torch
-#> Loading required package: terra
-#> terra 1.9.50
 #> $Classes
 #> [1] "Class A" "Class B" "Class C"
 #> 

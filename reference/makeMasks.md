@@ -1,4 +1,4 @@
-# makeMasks
+# Make a raster mask from vector data
 
 Make raster mask from input vector data
 
@@ -30,7 +30,7 @@ makeMasks(
   File name and full path or path relative to working directory for
   vector mask or label data. A field should be provided that
   differentiates classes using unique numeric codes. If the input
-  features use a different coordinate reference system then the input
+  features use a different coordinate reference system than the input
   image, the features will be reprojected to match the image. Vector
   data are converted to a SpatVector object internally.
 
@@ -42,9 +42,9 @@ makeMasks(
 - extent:
 
   File name and full path or path relative to working directory for
-  vector extent data. If the extent uses a different coordinate
-  reference system then the input image, the features will be
-  reprojected to match the image. Vector data are converted to a
+  vector extent data. Only required if crop = TRUE. If the extent uses a
+  different coordinate reference system than the input image, the extent
+  will be reprojected to match the image. Vector data are converted to a
   SpatVector object internally.
 
 - field:
@@ -71,7 +71,7 @@ makeMasks(
 - outMask:
 
   Mask output name in TIFF format (".tif") with full path or path
-  relative to working directory for image. Output will be a single-band
+  relative to working directory for mask. Output will be a single-band
   raster grid of class numeric codes.
 
 - mode:
@@ -81,7 +81,7 @@ makeMasks(
   produced. If you are experiencing issues with alignment between the
   image and associated mask, setting the mode to "Both" can alleviate
   this issue. However, this will result in more data being written to
-  disk.
+  disk. Default is "Both".
 
 ## Value
 

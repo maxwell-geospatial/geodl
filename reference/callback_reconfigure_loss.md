@@ -1,4 +1,4 @@
-# callback_reconfigure_loss
+# Reconfigure the unified focal loss during training
 
 Reconfigure the unified focal loss hyperparameters at specified epochs
 during training.
@@ -30,7 +30,7 @@ callback_reconfigure_loss(loss, schedule)
 
   `params`
 
-  :   Named list of parameter name–value pairs to update. Names must
+  :   Named list of parameter name-value pairs to update. Names must
       match those listed in the Details section above.
 
 ## Value

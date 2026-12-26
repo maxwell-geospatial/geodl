@@ -1,4 +1,4 @@
-# callback_ema
+# Maintain an exponential moving average of model weights
 
 Maintain an exponential moving average (EMA) of model weights during
 training.
@@ -58,7 +58,7 @@ EMA parameter values merged in is written to disk at the end of each
 epoch. The saved file is fully compatible with
 `model$load_state_dict(torch::torch_load(path))` and can be used
 directly for inference without any additional steps. Non-parameter
-buffers such as batch normalisation running statistics are taken from
+buffers such as batch normalization running statistics are taken from
 the live model and are not averaged, which is the standard EMA practice.
 
 The update rule applied after each training batch is: \$\$\hat{\theta}
@@ -68,5 +68,5 @@ and \\\theta\\ are the current training weights.
 
 During `warmup_steps` the shadow weights are set equal to the current
 training weights at every batch rather than applying the EMA rule. This
-prevents early random-initialisation values from being mixed into the
+prevents early random-initialization values from being mixed into the
 average.

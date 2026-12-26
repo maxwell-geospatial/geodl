@@ -1,4 +1,4 @@
-# makeBoundaryDistance
+# Make distance-to-class-boundary grids
 
 Generate distance-to-class-boundary grids from mask chips
 

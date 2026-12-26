@@ -1,4 +1,4 @@
-# assessDL
+# Assess a model using a DataLoader
 
 Assess semantic segmentation model using all samples in a torch
 DataLoader.
@@ -32,7 +32,8 @@ assessDL(
 - model:
 
   instantiated model object as nn_module subclass as opposed to luz
-  fitted object. Make sure to place model in evaluation mode.
+  fitted object. The model is placed in evaluation mode by this
+  function.
 
 - multiclass:
 
@@ -43,11 +44,13 @@ assessDL(
 
 - batchSize:
 
-  mini-batch size used in torch DataLoader.
+  Not used. The mini-batch size is determined by the DataLoader.
+  Retained for backward compatibility.
 
 - size:
 
-  size of image chips in spatial dimensions (e.g., 128, 256, 512).
+  Not used. The chip size is determined by the DataLoader. Retained for
+  backward compatibility.
 
 - nCls:
 
@@ -62,9 +65,11 @@ assessDL(
 
   class names as a vector of character strings with a length equal to
   the number of classes and in the correct order. Class codes and names
-  are matched by position in the cCodes and cNames vectors. For binary
-  case, this argument is ignored, and the first class is called
-  "Negative" while the second class is called "Positive".
+  are matched by position in the cCodes and cNames vectors. The first
+  class predicted by the model is matched to the first code, the second
+  to the second code, and so on. For a binary case, the rows and columns
+  of the confusion matrix are named "Negative" (first class) and
+  "Positive" (second class) as opposed to using these names.
 
 - cropFactorMsk:
 
@@ -109,9 +114,9 @@ F1-score, macroPA = macro-averaged class aggregated producer's accuracy
 or recall, and macroUA = macro-averaged class aggregated user's accuracy
 or precision), class-level user's accuracies or precisions
 (\$userAccuracies), class-level producer's accuracies or recalls
-(\$producerAccuracies), and class-level F1-scores (\$F1Scores). For a
+(\$producerAccuracies), and class-level F1-scores (\$f1Scores). For a
 binary case, the \$Classes, \$referenceCounts, \$predictionCounts, and
-\$confusionMatrix objects are also returned; however, the \$aggMets
+\$confusionMatrix objects are also returned; however, the \$aggMetrics
 object is replaced with \$Mets, which stores the following metrics:
 overall accuracy, recall, precision, specificity, negative predictive
 value (NPV), and F1-score. For binary cases, the second class is assumed
@@ -123,10 +128,8 @@ to be the positive case.
 if (FALSE) { # \dontrun{
 metricsOut <- assessDL(dl=testDL,
                        model=model,
-                       batchSize=15,
-                       size=256,
                        nCls=2,
-                       mode="binary",
+                       multiclass=FALSE,
                        cCodes=c(1,2),
                        cNames=c("Not Mine", "Mine"),
                        usedDS=FALSE,

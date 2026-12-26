@@ -1,4 +1,4 @@
-# predictSpatial
+# Predict to spatial data
 
 Apply a trained semantic segmentation model to predict back to
 geospatial raster data
@@ -41,13 +41,14 @@ predictSpatial(
 
 - model:
 
-  instantiated model object as nn_module subclass as opposed to luz
+  Instantiated model object as nn_module subclass as opposed to luz
   fitted object. Make sure to place model in evaluation mode.
 
 - predOut:
 
   Name of output prediction with full path or path relative to the
-  working directory. Must also include the file extension (e.g., ".tif).
+  working directory. Must also include the file extension (e.g.,
+  ".tif").
 
 - mode:
 
@@ -80,7 +81,7 @@ predictSpatial(
 
 - doPad:
 
-  TRUE or FALSE. Whehter or not to add padding to chips. This is only
+  TRUE or FALSE. Whether or not to add padding to chips. This is only
   necessary when using defineTerrainSeg(). Default is FALSE.
 
 - predPad:
@@ -110,11 +111,14 @@ predictSpatial(
 
 - stride_x:
 
-  Stride in the x direction. We recommend using a 50% overlap.
+  Stride in the x direction. We recommend using a 50% overlap. Strides
+  larger than chpSize - 2\*crop would leave gaps between chips and are
+  reduced to that value with a warning.
 
 - stride_y:
 
-  Stride in the y direction. We recommend using a 50% overlap.
+  Stride in the y direction. We recommend using a 50% overlap. See
+  stride_x.
 
 - crop:
 
@@ -128,8 +132,8 @@ predictSpatial(
 - normalize:
 
   TRUE or FALSE. Whether to apply normalization. If FALSE, bMns and bSDs
-  is ignored. Default is FALSE. If TRUE, you must provide bMns and bSDs.
-  This should match the setting used in defineSegDataSet().
+  are ignored. Default is FALSE. If TRUE, you must provide bMns and
+  bSDs. This should match the setting used in defineSegDataSet().
 
 - bMns:
 
@@ -159,7 +163,7 @@ predictSpatial(
 
 ## Value
 
-A spatRast object and a raster grid saved to disk of predicted class
+A SpatRaster object and a raster grid saved to disk of predicted class
 indices (predType = "class"), logits (predType = "logit"), or rescaled
 logits (predType = "prob").
 
@@ -172,8 +176,11 @@ activation applied. Note that this package treats all problems as
 multiclass problems and does not differentiate between binary and
 multiclass classification. As a result, in our workflow the multiclass
 mode should be used. Result is written to disk and provided as a
-spatRaster object. If you are experiencing memory issues, you may need
-to break larger raster extents into smaller tiles for processing.
+SpatRaster object that references the file on disk. The image is read,
+predicted, and written one row of chips at a time. So, memory use
+depends on the width of the image and chpSize as opposed to the number
+of rows in the image. predOut cannot be the same file as the input
+image.
 
 ## Examples
 

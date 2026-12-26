@@ -1,6 +1,6 @@
-# defineUNet3p
+# Define a UNet3+ model
 
-Define a UNet3+ architecture for use in a luz training loop.
+Define a UNet3+ architecture for geospatial semantic segmentation.
 
 ## Usage
 
@@ -38,7 +38,7 @@ defineUNet3p(
   Number of classes being differentiated. For a binary classification,
   this can be either 1 or 2. If 2, the problem is treated as a
   multiclass problem, and a multiclass loss metric should be used.
-  Default is 3.
+  Default is 2.
 
 - actFunc:
 
@@ -134,7 +134,7 @@ defineUNet3p(
 
 ## Value
 
-UNet3+ model using nn_module().
+UNet3+ model instance as torch nn_module.
 
 ## Details
 
@@ -157,7 +157,7 @@ follows each concatenation is always a 3x3 convolution.
 Each of the four encoder blocks and the bottleneck can independently use
 one of three block implementations via `encBlocks` and `btnBlock`,
 matching
-[`defineUNet`](https://maxwell-geospatial.github.io/geodl/reference/defineUNet.md):
+[`defineUNet`](https://wvview.org/geodl/reference/defineUNet.md):
 
 - `"double"` - the standard double 3x3 convolution block (default).
   Becomes a residual double convolution block when `useRes = TRUE`.
@@ -176,6 +176,18 @@ pooling bottleneck, which also respects `useRes` (`asppBlk` vs.
 through `d4Blk`) likewise become residual when `useRes = TRUE`; since
 their input and output channel counts are always equal, the residual
 skip there is a parameter-free identity.
+
+The model instance has the following methods:
+
+- `load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)` loads
+  a saved state dictionary (e.g., a file written by
+  [`callback_save_model_state_dict`](https://wvview.org/geodl/reference/callback_save_model_state_dict.md))
+  into the full model or only the encoder.
+
+- `freeze_encoder(freeze = TRUE)` freezes or unfreezes the encoder.
+
+- `get_param_groups(stageLRs)` returns optimizer parameter groups with a
+  learning rate for each stage.
 
 The architecture was inspired by:
 

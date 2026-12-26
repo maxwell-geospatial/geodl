@@ -1,4 +1,4 @@
-# viewChips
+# View image chips and masks
 
 Plot a grid of image and/or mask chips
 
@@ -59,13 +59,13 @@ viewChips(
 
 - cCnt:
 
-  Number of columns in the grid. Row X Column count must sum to the
-  number of samples being displayed (nSamps). Default is 4.
+  Number of columns in the grid. cCnt multiplied by rCnt should equal
+  the number of samples being displayed (nSamps). If it is smaller, the
+  extra samples are not shown and a warning is provided. Default is 4.
 
 - rCnt:
 
-  Number of rows in the grid. Row X Column count must sum to the number
-  of samples being displayed (nSamps). Default is 4.
+  Number of rows in the grid. See cCnt. Default is 4.
 
 - r:
 
@@ -92,12 +92,13 @@ viewChips(
 
 - rescaleVal:
 
-  If rescale is TRUE, value used to rescale data. For example, 255 could
-  be used to rescale the chips from 0 to 1 to 0 to 255.
+  If rescale is TRUE, value that the data are divided by. For example,
+  255 could be used to rescale the chips from a range of 0 to 255 to a
+  range of 0 to 1. Default is 1.
 
 - cCodes:
 
-  class indices as a vector of integer values equal in length to the
+  Class indices as a vector of integer values equal in length to the
   number of classes.
 
 - cNames:
@@ -123,14 +124,14 @@ viewChips(
 ## Value
 
 Plot of image chip grid (if mode = "image"); plot of mask chip grid (if
-mode ="mask"); plot of image and mask chip grids (if model = "both").
+mode = "mask"); plot of image and mask chip grids (if mode = "both").
 
 ## Details
 
 This function generates a plot of image chips and/or image masks. It
-serves as a means to visualize chips generated with the makeChips() or
-makeChipsMultiClass() function. It can be used as a check to make sure
-chips were generated as expected.
+serves as a means to visualize chips generated with the makeChips()
+function. It can be used as a check to make sure chips were generated as
+expected.
 
 ## Examples
 
@@ -154,7 +155,7 @@ viewChips(chpDF=chpDF,
                    "Woodland",
                    "Water",
                    "Road"),
-          cColor=c("gray",
+          cColors=c("gray",
                    "darksalmon",
                     "forestgreen",
                     "lightblue",

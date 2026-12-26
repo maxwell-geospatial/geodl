@@ -1,6 +1,6 @@
-# luz_metric_overall_accuracy
+# Overall accuracy metric for use with luz
 
-luz_metric function to calculate overall accuracy ((correct/total)\*100)
+luz_metric function to calculate overall accuracy (correct/total)
 
 ## Usage
 
@@ -21,7 +21,7 @@ luz_metric_overall_accuracy(
 
 - nCls:
 
-  Number of classes being differentiated.
+  Number of classes being differentiated. Default is 1.
 
 - cropFactorMsk:
 
@@ -44,11 +44,12 @@ luz_metric_overall_accuracy(
   negative or background class probability is provided for a binary
   classification, use the "multiclass" mode. Note that this package is
   designed to treat all predictions as multiclass. The "binary" mode is
-  only provided for use outside of the standard geodl workflow.
+  only provided for use outside of the standard geodl workflow. Default
+  is "multiclass".
 
 - biThresh:
 
-  Probability threshold to define postive case prediction. Default is
+  Probability threshold to define positive case prediction. Default is
   0.5.
 
 - zeroStart:
@@ -59,19 +60,25 @@ luz_metric_overall_accuracy(
 
 - usedDS:
 
-  TRUE or FALSE. If deep supervision was implemented and masks are
-  produced at varying scales using the defineSegDataSetDS() function,
-  this should be set to TRUE. Only the original resolution is used to
+  TRUE or FALSE. If the model uses deep supervision and returns a list
+  of predictions at multiple spatial resolutions, this should be set to
+  TRUE. Only the prediction at the original resolution is used to
   calculate assessment metrics. Default is FALSE.
 
 ## Value
 
 Calculated metric returned as a base-R vector as opposed to tensor.
 
+## Details
+
+Calculates overall accuracy, as a proportion from 0 to 1, based on
+luz_metric() for use within training and validation loops.
+
 ## Examples
 
 ``` r
 # \donttest{
+if (torch::torch_is_installed()) {
 require(terra)
 require(torch)
 #Generate example data as SpatRasters
@@ -79,7 +86,7 @@ ref <- terra::rast(matrix(sample(c(1, 2, 3), 625, replace=TRUE), nrow=25, ncol=2
 pred1 <- terra::rast(matrix(sample(c(1:150), 625, replace=TRUE), nrow=25, ncol=25))
 pred2 <- terra::rast(matrix(sample(c(1:150), 625, replace=TRUE), nrow=25, ncol=25))
 pred3 <- terra::rast(matrix(sample(c(1:150), 625, replace=TRUE), nrow=25, ncol=25))
-pred <- c(pred2, pred2, pred3)
+pred <- c(pred1, pred2, pred3)
 
 #Convert SpatRaster to array
 ref <- terra::as.array(ref)
@@ -87,25 +94,17 @@ pred <- terra::as.array(pred)
 
 #Convert arrays to tensors and reshape
 ref <- torch::torch_tensor(ref, dtype=torch::torch_long())
-#> Error: Lantern is not loaded. Please use `install_torch()` to install additional dependencies.
 pred <- torch::torch_tensor(pred, dtype=torch::torch_float32())
-#> Error: Lantern is not loaded. Please use `install_torch()` to install additional dependencies.
 ref <- ref$permute(c(3,1,2))
-#> Error in ref$permute: $ operator is invalid for atomic vectors
 pred <- pred$permute(c(3,1,2))
-#> Error in pred$permute: $ operator is invalid for atomic vectors
 
 #Add mini-batch dimension
 ref <- ref$unsqueeze(1)
-#> Error in ref$unsqueeze: $ operator is invalid for atomic vectors
 pred <- pred$unsqueeze(1)
-#> Error in pred$unsqueeze: $ operator is invalid for atomic vectors
 
 #Duplicate tensors to have a batch of two
 ref <- torch::torch_cat(list(ref, ref), dim=1)
-#> Error: Lantern is not loaded. Please use `install_torch()` to install additional dependencies.
 pred <- torch::torch_cat(list(pred, pred), dim=1)
-#> Error: Lantern is not loaded. Please use `install_torch()` to install additional dependencies.
 
 #Calculate Overall Accuracy
 metric<-luz_metric_overall_accuracy(nCls=3,
@@ -115,8 +114,7 @@ metric<-luz_metric_overall_accuracy(nCls=3,
                                    usedDS=FALSE)
 metric<-metric$new()
 metric$update(pred,ref)
-#> Error in inT$size: $ operator is invalid for atomic vectors
 metric$compute()
-#> [1] NaN
+}
 # }
 ```

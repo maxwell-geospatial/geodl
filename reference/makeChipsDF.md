@@ -1,4 +1,4 @@
-# makeChipsDF
+# Make a data frame of image chips and masks
 
 Create data frame and CSV file listing image chips and associated masks
 
@@ -39,15 +39,13 @@ makeChipsDF(
 - mode:
 
   Either "All", "Positive", or "Divided". This should match the setting
-  used in the makeChips() function. If the makeChipsMultiClass()
-  function was used, this should be set to "All" or left as the default.
-  The default is "All".
+  used in the makeChips() function. The default is "All".
 
 - shuffle:
 
   TRUE or FALSE. Whether or not to shuffle the rows in the table. Rows
-  can be shuffled to potentially reduced autocorrelation in the data.
-  The default is FALSE.
+  can be shuffled to potentially reduce autocorrelation in the data. The
+  default is FALSE.
 
 - saveCSV:
 
@@ -64,16 +62,17 @@ makeChipsDF(
 ## Value
 
 Data frame with three columns (chpN, chpPth, and mskPth) and,
-optionally, a CSV file written to disk. If mode = "Divided", a division
-column is added to differentiate "positive" and "background" samples. If
-`useEdgeDist = TRUE`, an additional `distPth` column is included.
+optionally, a CSV file written to disk. If mode = "Divided", a
+"division" column is added to differentiate "Positive" and "Background"
+samples. If `useEdgeDist = TRUE`, an additional `distPth` column is
+included.
 
 ## Details
 
 This function creates a data frame and, optionally, a CSV file that
 lists all of the image chips and associated masks in a directory. Three
 columns are produced. The chpN column provides the name of the chip, the
-chpPth column provides the path to the chip, and the chpMsk column
+chpPth column provides the path to the chip, and the mskPth column
 provides the path to the associated mask. All paths are relative to the
 input folder as opposed to the full file path so that the results can
 still be used if the data are copied to a new location on disk or to a
@@ -92,7 +91,7 @@ folder structure.
 
 ``` r
 if (FALSE) { # \dontrun{
-chpDF <- makeChipsDF(folder = "PATHT TO CHIPS FOLDER",
+chpDF <- makeChipsDF(folder = "PATH TO CHIPS FOLDER",
                       outCSV = "OUTPUT CSV FILE AND PATH",
                       extension = ".tif",
                       mode="Positive",

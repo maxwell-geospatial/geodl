@@ -1,4 +1,4 @@
-# viewBatch
+# View a mini-batch of chips and masks
 
 Generate image grid of mini-batch of image chips and associated masks
 created by a DataLoader.
@@ -50,7 +50,7 @@ viewBatch(
 
 - cCodes:
 
-  class indices as a vector of integer values equal in length to the
+  Class indices as a vector of integer values equal in length to the
   number of classes.
 
 - cNames:
@@ -65,7 +65,8 @@ viewBatch(
 
 - padding:
 
-  to place between chips in plot. Default is 10.
+  Number of pixels of padding to place between chips in the plot.
+  Default is 10.
 
 ## Value
 

@@ -1,7 +1,7 @@
-# viewBatchPreds
+# View predictions for a mini-batch
 
-Generate image grid of mini-batch of image chips, masks, and predictions
-for all samples in a DataLoader mini-batch.
+Generate image grids of image chips, masks, and predictions for all
+samples in a DataLoader mini-batch.
 
 ## Usage
 
@@ -40,16 +40,16 @@ viewBatchPreds(
   "multiclass" or "binary". If the prediction returns the positive case
   logit for a binary classification problem, use "binary". If 2 or more
   class logits are returned, use "multiclass". This package treats all
-  cases as multiclass.
+  cases as multiclass. Default is "multiclass".
 
 - nCols:
 
-  Number of columns in the image grid. Default is 3.
+  Number of columns in the image grid. Default is 4.
 
 - padding:
 
   Number of cells of padding to add around each example in resulting
-  image.
+  image. Default is 10.
 
 - r:
 
@@ -86,9 +86,9 @@ viewBatchPreds(
 
 - useCUDA:
 
-  TRUE or FALSE. Default is FALSE. If TRUE, GPU will be used to predict
-  the data mini-batch. If FALSE, predictions will be made on the CPU. We
-  recommend using a GPU.
+  TRUE or FALSE. Default is TRUE. If TRUE, GPU will be used to predict
+  the data mini-batch. If FALSE, predictions will be made on the CPU.
+  Set to FALSE if a CUDA-enabled GPU is not available.
 
 - probs:
 
