@@ -1,4 +1,4 @@
-#' makeChipsMultiClass
+#' Make multiclass image chips and masks (deprecated)
 #'
 #' Deprecated. Use \code{\link{makeChips}} with \code{mode = "Positive"} instead.
 #'
@@ -24,7 +24,7 @@
 #' @return Image and mask files written to disk in TIFF format. No R object is returned.
 #' @examples
 #' \dontrun{
-#' # Deprecated — use makeChips() instead:
+#' # Deprecated. Use makeChips() instead:
 #' makeChips(image = "INPUT IMAGE NAME AND PATH",
 #'           mask = "INPUT RASTER MASK NAME AND PATH",
 #'           n_channels = 3,

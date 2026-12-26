@@ -1,4 +1,4 @@
-#' viewBatch
+#' View a mini-batch of chips and masks
 #'
 #' Generate image grid of mini-batch of image chips and associated masks created by a DataLoader.
 #'
@@ -13,12 +13,12 @@
 #' For gray scale or single-band images, assign the same index to all three bands.
 #' @param b Index of channel to assign to blue channel. Default is 3 or the third channel.
 #' For gray scale or single-band images, assign the same index to all three bands.
-#' @param cCodes class indices as a vector of integer values equal in length to the number of
+#' @param cCodes Class indices as a vector of integer values equal in length to the number of
 #' classes.
 #' @param cNames Vector of class names. Must be the same length as number of classes.
 #' @param cColors Vector of color values to use to display the masks. Colors are applied based on the
 #' order of class indices. Length of vector must be the same as the number of classes.
-#' @param padding to place between chips in plot. Default is 10.
+#' @param padding Number of pixels of padding to place between chips in the plot. Default is 10.
 #' @return Image grids of example chips and masks loaded from a mini-batch produced by the DataLoader.
 #' @examples
 #' \dontrun{
@@ -64,6 +64,8 @@ viewBatch <- function(dataLoader,
   used    <- terra::unique(msk1) |> as.vector() |> unlist()
   catData <- catData |> dplyr::filter(cCodes %in% used)
 
+  oldpar <- graphics::par(no.readonly = TRUE)
+  on.exit(graphics::par(oldpar))
   layout(matrix(1:2, nrow=2), heights=c(1, 1))
   par(mar=c(1, 1, 1, 1))
 

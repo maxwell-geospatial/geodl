@@ -2,7 +2,7 @@
 % Please edit documentation in R/utilities.R
 \name{callback_training_log}
 \alias{callback_training_log}
-\title{callback_training_log}
+\title{Log learning rates and loss weights}
 \usage{
 callback_training_log(path, weight_env = NULL)
 }

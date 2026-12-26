@@ -2,7 +2,7 @@
 % Please edit documentation in R/segModels.R
 \name{defineDLab}
 \alias{defineDLab}
-\title{defineDLab}
+\title{Define a DeepLabv3+-style model}
 \usage{
 defineDLab(
   inChn = 3,
@@ -68,7 +68,7 @@ Default is 0.01.}
 \item{expRatio}{Inverted-bottleneck expansion ratio for "convnext" blocks. Default is 4.}
 }
 \value{
-DLab model instance as torch nn_module
+DLab model instance as torch nn_module.
 }
 \description{
 Define a DeepLabv3+-style encoder-ASPP-decoder architecture for geospatial

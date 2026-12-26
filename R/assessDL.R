@@ -1,4 +1,4 @@
-#' assessDL
+#' Assess a model using a DataLoader
 #'
 #' Assess semantic segmentation model using all samples in a torch DataLoader.
 #'
@@ -12,8 +12,8 @@
 #' accuracy or recall, and macroUA = macro-averaged class aggregated user's accuracy or
 #' precision), class-level user's accuracies or precisions ($userAccuracies),
 #' class-level producer's accuracies or recalls ($producerAccuracies), and class-level
-#' F1-scores ($F1Scores). For a binary case, the $Classes, $referenceCounts,
-#' $predictionCounts, and $confusionMatrix objects are also returned; however, the $aggMets
+#' F1-scores ($f1Scores). For a binary case, the $Classes, $referenceCounts,
+#' $predictionCounts, and $confusionMatrix objects are also returned; however, the $aggMetrics
 #' object is replaced with $Mets, which stores the following metrics: overall accuracy, recall,
 #' precision, specificity, negative predictive value (NPV), and F1-score.
 #' For binary cases, the second class is assumed to be the positive case.
@@ -21,20 +21,22 @@
 #'
 #' @param dl torch DataLoader object.
 #' @param model instantiated model object as nn_module subclass as opposed to luz fitted object.
-#' Make sure to place model in evaluation mode.
+#' The model is placed in evaluation mode by this function.
 #' @param multiclass TRUE or FALSE. If more than two classes are differentiated,
 #' use TRUE. If only two classes are differentiated and there are positive and
 #' background/negative classes, use FALSE. Default is TRUE. For binary cases, the second
 #' class is assumed to be the positive case.
-#' @param batchSize mini-batch size used in torch DataLoader.
-#' @param size size of image chips in spatial dimensions (e.g., 128, 256, 512).
+#' @param batchSize Not used. The mini-batch size is determined by the DataLoader. Retained for backward
+#' compatibility.
+#' @param size Not used. The chip size is determined by the DataLoader. Retained for backward compatibility.
 #' @param nCls number of classes being differentiated.
 #' @param cCodes class indices as a vector of integer values equal in length to the number of
 #' classes.
 #' @param cNames class names as a vector of character strings with a length equal to the
 #' number of classes and in the correct order. Class codes and names are matched by position in
-#' the cCodes and cNames vectors. For binary case, this argument is ignored, and the first
-#' class is called "Negative" while the second class is called "Positive".
+#' the cCodes and cNames vectors. The first class predicted by the model is matched to the first
+#' code, the second to the second code, and so on. For a binary case, the rows and columns of the confusion
+#' matrix are named "Negative" (first class) and "Positive" (second class) as opposed to using these names.
 #' @param cropFactorMsk Number of rows and columns of cells to not include in assessment to
 #' minimize edge effects for reference mask. Default is 0 or no cropping.
 #' @param cropFactorPred Number of rows and columns of cells to not include in assessment to
@@ -49,10 +51,8 @@
 #' \dontrun{
 #' metricsOut <- assessDL(dl=testDL,
 #'                        model=model,
-#'                        batchSize=15,
-#'                        size=256,
 #'                        nCls=2,
-#'                        mode="binary",
+#'                        multiclass=FALSE,
 #'                        cCodes=c(1,2),
 #'                        cNames=c("Not Mine", "Mine"),
 #'                        usedDS=FALSE,
@@ -75,72 +75,60 @@ assessDL <- function(dl,
                      useCUDA=FALSE,
                      decimals=4){
 
+  if(length(cCodes) != nCls){
+    stop("cCodes must have a length equal to nCls.")
+  }
+
   model$eval()
 
-  cm <- data.frame(Prediction=as.character(),
-                   Reference=as.character(),
-                   n=as.numeric())
-
-  if(multiclass == TRUE){
-    clsTbl <- data.frame(id=cCodes,
-                         classes = cNames)
-  } else {
-    clsTbl <- data.frame(id=cCodes,
-                         classes = c("Negative", "Positive"))
-  }
+  # Confusion matrix counts (rows = predicted, columns = reference). Predicted
+  # class i corresponds to cCodes[i], so row/column order always follows cCodes.
+  cm <- matrix(0, nrow=nCls, ncol=nCls)
+  unknownRef <- FALSE
 
   # disable gradient tracking to reduce memory usage
   torch::with_no_grad({
     coro::loop(for (b in dl) {
 
-          masks <- b$mask
-          images <- b$image
+      images <- b$image
+      if(useCUDA == TRUE){
+        images <- images$to(device="cuda")
+      }
 
-          images <- cropTensor(images, crpFactor=cropFactorPred)
-          masks <- cropTensor(masks, crpFactor=cropFactorMsk)
+      preds <- model(images)
 
-        if(useCUDA == TRUE){
-          images <- images$to(device="cuda")
-        }
+      if(usedDS==TRUE){
+        preds <- preds[[1]]
+      }
 
+      # Crop the predictions, not the model input, so that edge effects are removed
+      preds <- cropTensor(preds, crpFactor=cropFactorPred)
+      masks <- cropTensor(b$mask, crpFactor=cropFactorMsk)
 
-        preds <- model(images)
+      predi <- torch::torch_argmax(preds, dim=2)$to(device="cpu")
+      refi <- masks$squeeze(2)$to(device="cpu")
 
+      if(!identical(as.integer(predi$shape), as.integer(refi$shape))){
+        stop("Predictions and masks have different spatial dimensions after cropping. ",
+             "Check cropFactorPred and cropFactorMsk.")
+      }
 
-        if(usedDS==TRUE){
-          preds <- preds[[1]]
-        }
+      predV <- as.numeric(as.array(predi))
+      refV <- match(as.numeric(as.array(refi)), cCodes)
+      if(anyNA(refV)) unknownRef <- TRUE
 
-        coro::loop(for(i in 1:b$image$shape[1]){
-          predi <- preds[i, , , ]
-          predi <- torch::torch_argmax(predi, dim=1)
-          predi <- predi$unsqueeze(1)$permute(c(2,3,1))$to(device="cpu")
-          predOut <- terra::rast(as.array(predi))
-
-          predOut <- terra::as.factor(predOut)
-          levels(predOut) <- clsTbl
-          names(predOut) <- "Prediction"
-
-          refi <- masks[i, , , ]$permute(c(2,3,1))$to(device="cpu")
-          refOut <- terra::rast(as.array(refi))
-
-          refOut <- terra::as.factor(refOut)
-          levels(refOut) <- clsTbl
-          names(refOut) <- "Reference"
-
-          stk <- c(predOut, refOut)
-          cm2 <- terra::crosstab(stk, long=TRUE)
-
-          cm <- dplyr::bind_rows(cm, cm2)
-        })
-      })
+      cm <- cm + unclass(table(factor(predV, levels=seq_len(nCls)),
+                               factor(refV, levels=seq_len(nCls))))
+    })
   })
 
+  if(unknownRef){
+    warning("Some mask values are not in cCodes. These pixels were excluded from the assessment.")
+  }
 
+  t1 <- as.table(unname(cm))
 
   if(multiclass == TRUE){
-    t1 <- stats::xtabs(n ~ Prediction + Reference, data = cm)
-
     colnames(t1) <- cNames
     rownames(t1) <- cNames
     dimnames(t1) <- stats::setNames(dimnames(t1),c("Predicted", "Reference"))
@@ -173,8 +161,6 @@ assessDL <- function(dl,
                     producerAccuracies = round(pa, digits=decimals),
                     f1Scores = round(f1, digits=decimals))
   }else{
-    t1 <- stats::xtabs(n ~ Prediction + Reference, data = cm)
-
     colnames(t1) <- c("Negative", "Positive")
     rownames(t1) <- c("Negative", "Positive")
     dimnames(t1) <- stats::setNames(dimnames(t1),c("Predicted", "Reference"))

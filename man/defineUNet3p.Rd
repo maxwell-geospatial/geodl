@@ -2,7 +2,7 @@
 % Please edit documentation in R/segModels.R
 \name{defineUNet3p}
 \alias{defineUNet3p}
-\title{defineUNet3p}
+\title{Define a UNet3+ model}
 \usage{
 defineUNet3p(
   inChn = 3,
@@ -30,7 +30,7 @@ image or raster data. Default is 3.}
 
 \item{nCls}{Number of classes being differentiated. For a binary classification,
 this can be either 1 or 2. If 2, the problem is treated as a multiclass problem,
-and a multiclass loss metric should be used. Default is 3.}
+and a multiclass loss metric should be used. Default is 2.}
 
 \item{actFunc}{Activation function to use throughout the non-ConvNeXt blocks.
 "relu" = ReLU; "lrelu" = leaky ReLU; "swish" = SiLU/Swish; "gelu" = GELU.
@@ -87,10 +87,10 @@ Call \code{model$get_param_groups()} to obtain optimizer parameter groups.
 Default is NULL (single learning rate).}
 }
 \value{
-UNet3+ model using nn_module().
+UNet3+ model instance as torch nn_module.
 }
 \description{
-Define a UNet3+ architecture for use in a luz training loop.
+Define a UNet3+ architecture for geospatial semantic segmentation.
 }
 \details{
 Define a UNet3+-like architecture with full-scale skip connections. The user can
@@ -126,6 +126,14 @@ pooling bottleneck, which also respects \code{useRes} (\code{asppBlk} vs.
 through \code{d4Blk}) likewise become residual when \code{useRes = TRUE}; since
 their input and output channel counts are always equal, the residual skip there
 is a parameter-free identity.
+
+The model instance has the following methods:
+\itemize{
+\item \code{load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)} loads a saved state dictionary (e.g.,
+a file written by \code{\link{callback_save_model_state_dict}}) into the full model or only the encoder.
+\item \code{freeze_encoder(freeze = TRUE)} freezes or unfreezes the encoder.
+\item \code{get_param_groups(stageLRs)} returns optimizer parameter groups with a learning rate for each stage.
+}
 
 The architecture was inspired by:
 

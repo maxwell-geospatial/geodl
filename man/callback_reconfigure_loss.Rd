@@ -2,7 +2,7 @@
 % Please edit documentation in R/utilities.R
 \name{callback_reconfigure_loss}
 \alias{callback_reconfigure_loss}
-\title{callback_reconfigure_loss}
+\title{Reconfigure the unified focal loss during training}
 \usage{
 callback_reconfigure_loss(loss, schedule)
 }
@@ -16,7 +16,7 @@ Each entry must contain:
 \describe{
 \item{\code{epoch}}{Single integer. The training epoch at the end of which the
 parameters are updated. The new values take effect from the following epoch onward.}
-\item{\code{params}}{Named list of parameter name–value pairs to update. Names
+\item{\code{params}}{Named list of parameter name-value pairs to update. Names
 must match those listed in the Details section above.}
 }}
 }

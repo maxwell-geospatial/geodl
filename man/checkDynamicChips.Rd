@@ -2,7 +2,7 @@
 % Please edit documentation in R/checkDynamicChips.R
 \name{checkDynamicChips}
 \alias{checkDynamicChips}
-\title{checkDymamicChips}
+\title{Check chips defined for dynamic generation}
 \usage{
 checkDynamicChips(chipsSF, chipSize = 512, cellSize = 1)
 }
@@ -11,13 +11,13 @@ checkDynamicChips(chipsSF, chipSize = 512, cellSize = 1)
 
 \item{chipSize}{Size of desired image chips. Default is 512 (512x512 cells)}
 
-\item{cellSize}{Cells size of input data. Default is 1 m.}
+\item{cellSize}{Cell size of input data in map units. Default is 1.}
 }
 \value{
 Dataframe of summary information about image chips.
 }
 \description{
-Generate a dataframe of summary infformation for each chip defined using makeDynamicChipsSF().
+Generate a dataframe of summary information for each chip defined using makeDynamicChipsSF().
 }
 \details{
 Generate set of summary information about each chip defined by makeDynamicChipsSF() including

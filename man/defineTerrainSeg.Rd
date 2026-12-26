@@ -2,7 +2,7 @@
 % Please edit documentation in R/terrainSegModel.R
 \name{defineTerrainSeg}
 \alias{defineTerrainSeg}
-\title{defineTerrainSeg}
+\title{Define a terrain segmentation model}
 \usage{
 defineTerrainSeg(
   segMod,
@@ -27,7 +27,7 @@ by the LSP module: 6 when \code{doGP = FALSE}, 31 when \code{doGP = TRUE}.}
 Default is 640.}
 
 \item{tCrop}{Number of rows and columns to crop from each side of the LSP
-output before passing to the segmentation model. This removes edge artefacts
+output before passing to the segmentation model. This removes edge artifacts
 introduced by the convolution-based LSP calculations. Default is 64.}
 
 \item{doGP}{Whether to compute Gaussian Pyramids of the DTM and derive LSPs
@@ -57,13 +57,26 @@ passes them to a user-supplied trainable segmentation model.
 \details{
 Define a CNN-based semantic segmentation model for landform extraction or
 classification. The module generates land surface parameters (LSPs) from the
-input DTM, crops the LSP tensor to remove edge artefacts, and then passes the
+input DTM, crops the LSP tensor to remove edge artifacts, and then passes the
 result to an externally instantiated trainable segmentation model. The model
 assumes a single-band DTM of elevation measurements as input.
 
-When \code{doGP = FALSE} the LSP module produces 6 channels; when
-\code{doGP = TRUE} it produces 31 channels. The segmentation model supplied
-via \code{segMod} must be instantiated with a matching \code{inChn} value and
-with an \code{inChn} that accounts for the spatial reduction caused by
-\code{tCrop} (input chip size minus 2 * tCrop).
+When \code{doGP = FALSE}, the following 6 LSPs are generated, each of which is rescaled
+to a range of 0 to 1. See the help for the associated function for the formulas:
+\enumerate{
+\item Hillslope TPI (\code{\link{makeTPI}}) using a circular window (hsRadius), clamped to -10 to 10.
+\item Square root of slope in degrees (\code{\link{makeSlope}}), clamped to 0 to 10.
+\item Local TPI (\code{\link{makeTPI}}) using an annulus window (innerRadius and outerRadius), clamped to -10 to 10.
+\item Mean of 4 hillshades (\code{\link{makeHillshade}}) illuminated from the north, east, south, and west with a sun altitude of 45 degrees.
+\item Profile curvature (\code{\link{makeCrv}}), clamped to -0.1 to 0.1.
+\item Planform curvature (\code{\link{makeCrv}}), clamped to -0.1 to 0.1.
+}
+
+When \code{doGP = TRUE}, LSPs 2 through 6 are also calculated from each of 5 levels of a Gaussian pyramid of the
+DTM for a total of 31 LSPs.
+
+The segmentation model supplied via \code{segMod} must be instantiated with an \code{inChn} value equal to the
+number of LSPs (6 or 31). It receives chips with a height and width of spatDim - 2 * tCrop, so this size must
+be supported by the model. The predictions also have this size, so the masks must be cropped by \code{tCrop}
+when calculating the loss and assessment metrics (e.g., using the cropFactorMsk argument).
 }

@@ -10,3 +10,6 @@
 ^param-tables$
 ^\.claude$
 ^\.github$
+^\.Rhistory
+^.*conflicted copy.*$
+^geodl_.*\.pdf$

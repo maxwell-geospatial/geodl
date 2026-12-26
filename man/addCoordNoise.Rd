@@ -2,7 +2,7 @@
 % Please edit documentation in R/utilities.R
 \name{addCoordNoise}
 \alias{addCoordNoise}
-\title{addCoordNoise}
+\title{Add random noise to point locations}
 \usage{
 addCoordNoise(
   x,

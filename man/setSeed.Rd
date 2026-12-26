@@ -2,7 +2,7 @@
 % Please edit documentation in R/utilities.R
 \name{setSeed}
 \alias{setSeed}
-\title{setSeed}
+\title{Set the random seed for R and torch}
 \usage{
 setSeed(seed)
 }
@@ -41,7 +41,7 @@ RNG.}
 }
 
 \strong{Call this before} creating the dataset, dataloader, and model,
-and before calling \code{luz::fit()} — any random draws that occur
+and before calling \code{luz::fit()} since any random draws that occur
 before seeding will not be reproducible.
 
 When \code{torch::dataloader()} is used with \code{num_workers > 0},

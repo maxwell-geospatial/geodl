@@ -2,21 +2,26 @@
 % Please edit documentation in R/utilities.R
 \name{countParams}
 \alias{countParams}
-\title{countParams}
+\title{Count model parameters}
 \usage{
 countParams(model, test_data)
 }
 \arguments{
-\item{model}{instantiated model object as nn_module subclass as opposed to luz fitted object.}
+\item{model}{Instantiated model object as nn_module subclass as opposed to luz fitted object.}
 
-\item{test_data}{Example tensor of the correct shape for the model being explored.}
+\item{test_data}{Example tensor of the correct shape for the model being explored (mini-batch, channels,
+height, width). Must be on the same device as the model.}
 }
 \value{
-Counts of model parameters.
+List object containing the total number of trainable (\code{$total_trainable}) and non-trainable
+(\code{$total_non_trainable}) parameters, a data frame of counts by layer (\code{$layer_params}), and the shape
+of the input (\code{$input_size}) and output (\code{$output_size}) tensors. Models that return a list of
+predictions (i.e., when using deep supervision) are not supported.
 }
 \description{
-Count the number of trainable parameters in a model.
+Count the number of trainable and non-trainable parameters in a model.
 }
 \details{
-Count the number of trainable parameters in an instantiated model subclassed from nn_module().
+Count the number of trainable and non-trainable (i.e., frozen) parameters in an instantiated model subclassed
+from nn_module(). The example data are passed through the model to determine the size of the output.
 }

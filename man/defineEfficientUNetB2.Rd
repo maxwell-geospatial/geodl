@@ -2,7 +2,7 @@
 % Please edit documentation in R/segModels.R
 \name{defineEfficientUNetB2}
 \alias{defineEfficientUNetB2}
-\title{defineEfficientUNetB2}
+\title{Define a UNet model with an EfficientNet-B2 encoder}
 \usage{
 defineEfficientUNetB2(
   inChn = 3,
@@ -36,7 +36,7 @@ ImageNet weights for the EfficientNet-B2 encoder. Default is TRUE.}
 The default is FALSE. If TRUE, only the decoder component is trained.}
 
 \item{avgImNetWeights}{TRUE or FALSE. If three predictor variables are provided and
-ImageNet weights are used, whether or not to use the original weights or average them.
+ImageNet weights are used, whether to average the stem weights (TRUE) or use the original weights (FALSE).
 If the input has more or fewer than 3 channels, the stem weights are always averaged
 regardless of this argument. Default is FALSE.}
 
@@ -90,4 +90,12 @@ block (d5) uses the original input image as its skip connection, matching the de
 when the input channel count differs from 3, replace the bottleneck with an ASPP module,
 add attention gates along the skip connections, freeze the encoder, and enable deep
 supervision.
+
+The model instance has the following methods:
+\itemize{
+\item \code{load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)} loads a saved state dictionary (e.g.,
+a file written by \code{\link{callback_save_model_state_dict}}) into the full model or only the encoder.
+\item \code{freeze_encoder(freeze = TRUE)} freezes or unfreezes the encoder.
+\item \code{get_param_groups(stageLRs)} returns optimizer parameter groups with a learning rate for each stage.
+}
 }

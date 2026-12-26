@@ -2,7 +2,7 @@
 % Please edit documentation in R/segModels.R
 \name{defineResNetUNet}
 \alias{defineResNetUNet}
-\title{defineResNetUNet}
+\title{Define a UNet model with a ResNet encoder}
 \usage{
 defineResNetUNet(
   inChn = 3,
@@ -88,4 +88,12 @@ are taken from the chosen backbone (64/64/128/256/512 for ResNet-18/34;
 If ImageNet weights are used and the number of input channels differs from 3,
 or if \code{avgImNetWeights = TRUE}, the stem convolution weights are averaged
 over the input-channel dimension and expanded to \code{inChn} channels.
+
+The model instance has the following methods:
+\itemize{
+\item \code{load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)} loads a saved state dictionary (e.g.,
+a file written by \code{\link{callback_save_model_state_dict}}) into the full model or only the encoder.
+\item \code{freeze_encoder(freeze = TRUE)} freezes or unfreezes the encoder.
+\item \code{get_param_groups(stageLRs)} returns optimizer parameter groups with a learning rate for each stage.
+}
 }

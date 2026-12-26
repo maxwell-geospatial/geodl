@@ -1,4 +1,4 @@
-#' saveDynamicChips
+#' Save dynamically generated chips to disk
 #'
 #' Save chips meant to be generated dynamically to disk.
 #'
@@ -7,7 +7,7 @@
 #'
 #' @param chipsSF output from makeDynamicChipsSF().
 #' @param chipSize size of chips to generate. Default is 512 (512-by-512 cells).
-#' @param cellSize cell size of input and output data. Default is 1 m.
+#' @param cellSize cell size of input and output data in map units. Default is 1.
 #' @param outDir full or relative path to output directory. Must include final forward slash in path.
 #' @param mode either "All", "Positive", or "Divided". If "All", all chips and masks are saved.
 #' If "Positive", only chips and masks containing positive cells are maintained. If "Divided",

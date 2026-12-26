@@ -10,34 +10,43 @@ makeDynamicChip <- function(chipIn,
   vB <- sf::st_buffer(chipIn, ((chipSize*cellSize)/2))
   vBB <- sf::st_make_grid(vB, n=1)
 
+  r1 <- terra::crop(inRaster, vBB)
+
+  # Attributes are constant across each feature; avoids a warning for every chip
+  sf::st_agr(inFeat) <- "constant"
   f1V <- sf::st_intersection(inFeat, vBB)
 
-  r1 <- terra::crop(inRaster, vBB)
-  m1 <- terra::rasterize(f1V, r1, field="code")
-  m1 <- terra::ifel(is.na(m1), 0, m1)
+  if(nrow(f1V) == 0){
+    m1 <- terra::rast(r1, nlyrs=1, vals=0)
+    names(m1) <- "code"
+  }else{
+    m1 <- terra::rasterize(f1V, r1, field="code")
+    m1 <- terra::ifel(is.na(m1), 0, m1)
+  }
 
   return(list(image=r1, mask=m1))
 
 }
 
 
-#' defineDynamicSegDataSet
+#' Define a dataset using dynamically generated chips
 #'
 #' Instantiate a subclass of torch::dataset() for geospatial semantic segmentation using dynamically generated chips
 #'
-#' This function instantiates a subclass of torch::dataset() that dynmaically generates chips
+#' This function instantiates a subclass of torch::dataset() that dynamically generates chips
 #' using the output from makeDynamicChipsSF(). Can also define random augmentations to combat
 #' overfitting. Note that horizontal and vertical flips will affect the alignment of the
 #' image and associated mask chips. As a result, the same augmentation will be applied
 #' to both the image and the mask. Changes in brightness, contrast, gamma, hue, and
 #' saturation will not be applied to the masks since alignment is not impacted by these
 #' transformations. Predictor variables are generated with three dimensions
-#' (channel/variable, width, height) regardless of the number of channels/variables.
-#' Masks are generated as three dimensional tensors (class index, width, height).
+#' (channel/variable, height, width) regardless of the number of channels/variables.
+#' Masks are generated as three-dimensional tensors with a single channel of class indices
+#' (1, height, width). Cells that are not inside of a polygon have a class code of 0 before mskAdd is applied.
 #'
 #' @param chipsSF sf object created by makeDynamicChipsSF().
 #' @param chipSize Size of desired image chips. Default is 512 (512x512 cells)
-#' @param cellSize Cells size of input data. Default is 1 m.
+#' @param cellSize Cell size of input data in map units. Default is 2.
 #' @param normalize TRUE or FALSE. Whether to apply normalization. If FALSE,
 #' bMns and bSDs are ignored. Default is FALSE. If TRUE, you must provide bMns
 #' and bSDs.
@@ -48,10 +57,10 @@ makeDynamicChip <- function(chipIn,
 #' 0 to 1. For example, if masks are scaled from 0 and 255, you can divide by 255 to
 #' obtain a 0 to 1 scale. Default is 1 or no rescaling.
 #' @param mskAdd Value to add to mask class numeric codes. For example, if class indices
-#' start are 0, 1 can be added so that indices start at 1. Default is 0 (return
+#' start at 0, 1 can be added so that indices start at 1. Default is 0 (return
 #' original class codes). Note that several other functions in this package have a zeroStart
-#' parameter. If class codes start at 0, this argument should be set to TRUE. If they start at 1,
-#' this argument should be set to FALSE. The importance of this arises from the use of one-hot
+#' parameter. In those functions, zeroStart should be set to TRUE if the class codes returned by the
+#' dataset start at 0 or FALSE if they start at 1. The importance of this arises from the use of one-hot
 #' encoding internally, which requires that class indices start at 1.
 #' @param bands Vector of bands to include. The default is to only include the
 #' first 3 bands. If you want to use a different subset of bands, you must provide
@@ -61,9 +70,9 @@ makeDynamicChip <- function(chipIn,
 #' @param bSDs Vector of band standard deviations. Length should be the same
 #' as the number of bands. Normalization is applied before any rescaling.
 #' @param doAugs TRUE or FALSE. Whether or not to apply data augmentations to combat
-#' overfitting. If FALSE, all augmentations parameters are ignored. Data augmentations
+#' overfitting. If FALSE, all augmentation parameters are ignored. Data augmentations
 #' are generally only applied to the training set. Default is FALSE.
-#' @param maxAugs 0 to 7. Maximum number of random augmentations to apply. Default is 0
+#' @param maxAugs 0 to 8. Maximum number of random augmentations to apply. Default is 0
 #' or no augmentations. Must be changed if augmentations are desired.
 #' @param probVFlip 0 to 1. Probability of applying vertical flips. Default is 0
 #' or no augmentations. Must be changed if augmentations are desired.
@@ -78,23 +87,23 @@ makeDynamicChip <- function(chipIn,
 #' @param probHue 0 to 1. Probability of applying hue augmentations. Default is 0
 #' or no augmentations. Must be changed if augmentations are desired.
 #' This is only applicable to RGB data.
-#' @param probRotate  0 to 1. Probability of applying rotation by 0-, 90-, 180- or 270-degrees.
+#' @param probRotate 0 to 1. Probability of applying rotation by 0-, 90-, 180- or 270-degrees.
 #' Default is 0 or no augmentations. Must be changed if augmentations are desired.
 #' @param probSaturation 0 to 1. Probability of applying saturation augmentations.
 #' Default is 0 or no augmentations. Must be changed if augmentations are desired.
 #' This is only applicable to RGB data.
 #' @param brightFactor Vector of smallest and largest brightness adjustment factors.
 #' Random value will be selected between these extremes. The default is 0.8 to 1.2.
-#' Can be any non negative number. For example, 0 gives a black image, 1 gives the original
+#' Can be any non-negative number. For example, 0 gives a black image, 1 gives the original
 #' image, and 2 increases the brightness by a factor of 2.
 #' @param contrastFactor Vector of smallest and largest contrast adjustment factors.
 #' Random value will be selected between these extremes. The default is 0.8 to 1.2.
-#' Can be any non negative number. For example, 0 gives a solid gray image, 1 gives the original
+#' Can be any non-negative number. For example, 0 gives a solid gray image, 1 gives the original
 #' image, and 2 increases the contrast by a factor of 2.
 #' @param gammaFactor Vector of smallest and largest gamma values and gain value
 #' for a total of 3 values. Random value will be selected between these extremes.
 #' The default gamma value range is 0.8 to 1.2 and the default gain is 1. The gain
-#' is not randomly altered, only the gamma. Non negative real number. A gamma larger
+#' is not randomly altered, only the gamma. Non-negative real number. A gamma larger
 #' than 1 makes the shadows darker while a gamma smaller than 1 makes dark regions
 #' lighter.
 #' @param hueFactor Vector of smallest and largest hue adjustment factors.
@@ -107,7 +116,8 @@ makeDynamicChip <- function(chipIn,
 #' Random value will be selected between these extremes. The default is 0.8 to 1.2.
 #' For example, 0 will give a black-and-white image, 1 will give the original image, and 2 will
 #' enhance the saturation by a factor of 2.
-#' @return A dataset object that can be provided to torch::dataloader().
+#' @return A dataset object that can be provided to torch::dataloader(). Each item is a
+#' named list with elements \code{image} and \code{mask}.
 #' @export
 defineDynamicSegDataSet <- torch::dataset(
 
@@ -156,8 +166,9 @@ defineDynamicSegDataSet <- torch::dataset(
     self$probBrightness <- probBrightness
     self$probContrast <- probContrast
     self$probGamma <- probGamma
-    self$probHue <- probHue
-    self$probSaturation <- probSaturation
+    rgbOK <- !doAugs || .rgbAugOK(bands, probHue, probSaturation)
+    self$probHue <- if(rgbOK) probHue else 0
+    self$probSaturation <- if(rgbOK) probSaturation else 0
     self$brightFactor <- brightFactor
     self$contrastFactor <- contrastFactor
     self$gammaFactor <- gammaFactor
@@ -218,28 +229,28 @@ defineDynamicSegDataSet <- torch::dataset(
 
       if(probBrightnessX == TRUE & 3 %in% augIndex){
         brightFactor = runif(1, self$brightFactor[1], self$brightFactor[2])
-        image <- torchvision::transform_adjust_brightness(image, brightness_factor=brightFactor)
+        image <- .photoAug(image, "brightness", brightFactor)
       }
 
       if(probContrastX == TRUE & 4 %in% augIndex){
         contrastFactor = runif(1, self$contrastFactor[1], self$contrastFactor[2])
-        image <- torchvision::transform_adjust_contrast(image, contrast_factor=contrastFactor)
+        image <- .photoAug(image, "contrast", contrastFactor)
       }
 
       if(probGammaX == TRUE & 5 %in% augIndex){
         gainIn = self$gammaFactor[3]
         gammaFactor = runif(1, self$gammaFactor[1], self$gammaFactor[2])
-        image <- torchvision::transform_adjust_gamma(image, gamma=gammaFactor, gain=gainIn)
+        image <- .photoAug(image, "gamma", gammaFactor, gain=gainIn)
       }
 
       if(probHueX == TRUE & 6 %in% augIndex){
         hueFactor = runif(1, self$hueFactor[1], self$hueFactor[2])
-        image <-torchvision::transform_adjust_hue(image, hue_factor=hueFactor)
+        image <- .photoAug(image, "hue", hueFactor)
       }
 
       if(probSaturationX == TRUE & 7 %in% augIndex){
         saturationFactor = runif(1, self$saturationFactor[1], self$saturationFactor[2])
-        image <- torchvision::transform_adjust_saturation(image, saturation_factor=saturationFactor)
+        image <- .photoAug(image, "saturation", saturationFactor)
       }
 
       if(probRotateX == TRUE & 8 %in% augIndex){

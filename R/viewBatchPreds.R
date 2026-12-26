@@ -1,6 +1,6 @@
-#' viewBatchPreds
+#' View predictions for a mini-batch
 #'
-#' Generate image grid of mini-batch of image chips, masks, and predictions for all samples in a DataLoader mini-batch.
+#' Generate image grids of image chips, masks, and predictions for all samples in a DataLoader mini-batch.
 #'
 #' The goal of this function is to provide a visual check of predictions for a mini-batch of data.
 #'
@@ -9,8 +9,10 @@
 #' @param mode "multiclass" or "binary". If the prediction returns the positive case logit
 #' for a binary classification problem, use "binary". If 2 or more class logits are returned,
 #' use "multiclass". This package treats all cases as multiclass.
-#' @param nCols Number of columns in the image grid. Default is 3.
+#' Default is "multiclass".
+#' @param nCols Number of columns in the image grid. Default is 4.
 #' @param padding Number of cells of padding to add around each example in resulting image.
+#' Default is 10.
 #' @param r Index of channel to assign to red channel. Default is 1 or the first channel.
 #' For gray scale or single-band images, assign the same index to all three bands.
 #' @param g Index of channel to assign to green channel. Default is 2 or the second channel.
@@ -21,8 +23,8 @@
 #' @param cCodes Integer codes assigned to each class. Should be in the same order as cNames.
 #' @param cColors Vector of color values to use to display the masks. Colors are applied based on the
 #' order of class indices. Length of vector must be the same as the number of classes.
-#' @param useCUDA TRUE or FALSE. Default is FALSE. If TRUE, GPU will be used to predict
-#' the data mini-batch. If FALSE, predictions will be made on the CPU. We recommend using a GPU.
+#' @param useCUDA TRUE or FALSE. Default is TRUE. If TRUE, GPU will be used to predict
+#' the data mini-batch. If FALSE, predictions will be made on the CPU. Set to FALSE if a CUDA-enabled GPU is not available.
 #' @param probs TRUE or FALSE. Default is FALSE. If TRUE, rescaled logits will be
 #' shown as opposed to the hard classification. If FALSE, hard classification will be
 #' shown. For a binary problem where only the positive case logit is returned, the logit
@@ -108,6 +110,8 @@ viewBatchPreds <- function(dataLoader,
     used    <- terra::unique(msk1) |> as.vector() |> unlist()
     catData <- catData |> dplyr::filter(cCodes %in% used)
 
+    oldpar <- graphics::par(no.readonly = TRUE)
+    on.exit(graphics::par(oldpar))
     layout(matrix(1:2, nrow=2), heights=c(1, 1))
     par(mar=c(1, 1, 1, 1))
 
@@ -134,6 +138,8 @@ viewBatchPreds <- function(dataLoader,
     catDataR <- catData |> dplyr::filter(cCodes %in% usedR)
     catDataP <- catData |> dplyr::filter(cCodes %in% usedP)
 
+    oldpar <- graphics::par(no.readonly = TRUE)
+    on.exit(graphics::par(oldpar))
     layout(matrix(1:3, nrow=3), heights=c(1, 1, 1))
     par(mar=c(1, 1, 1, 1))
 
@@ -154,6 +160,8 @@ viewBatchPreds <- function(dataLoader,
     used    <- terra::unique(msk1) |> as.vector() |> unlist()
     catData <- catData |> dplyr::filter(cCodes %in% used)
 
+    oldpar <- graphics::par(no.readonly = TRUE)
+    on.exit(graphics::par(oldpar))
     layout(matrix(1:2, nrow=2), heights=c(1, 1))
     par(mar=c(1, 1, 1, 1))
 
@@ -179,6 +187,8 @@ viewBatchPreds <- function(dataLoader,
     catDataR <- catData |> dplyr::filter(cCodes %in% usedR)
     catDataP <- catData |> dplyr::filter(cCodes %in% usedP)
 
+    oldpar <- graphics::par(no.readonly = TRUE)
+    on.exit(graphics::par(oldpar))
     layout(matrix(1:3, nrow=3), heights=c(1, 1, 1))
     par(mar=c(1, 1, 1, 1))
 

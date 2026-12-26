@@ -1,4 +1,75 @@
-# geodl (development)
+# geodl 0.4.1
+
+* The torch-based terrain functions now process large rasters in strips of rows, which greatly reduces
+  memory use. The strip size can be set using the new `blockRows` argument. `makeTRI()` also now uses much
+  less memory for a given strip size. If `writeRaster = TRUE`, the returned SpatRaster now references the file
+  written to disk as opposed to holding the values in memory.
+* The torch-based terrain functions now accept DTMs stored as integers.
+* `predictSpatial()` now reads, predicts, and writes one row of chips at a time as opposed to holding the
+  full image and prediction in memory (or on the GPU). Results are unchanged. The returned SpatRaster now
+  references the file written to disk, and `predOut` cannot be the same file as the input image. Integer
+  images can now be used with `normalize = TRUE`.
+* The help pages for the terrain functions now provide the formulas used to calculate each derivative. All help
+  pages now have descriptive titles, and incorrect default values, argument descriptions, and names of returned
+  objects have been corrected.
+
+## Bug fixes that change results
+
+* **Chip orientation**: `makeChips()` wrote chips with rows and columns swapped, and
+  `predictSpatial()` passed swapped chips to the model. Both now use the same orientation as the
+  input raster, which also matches `defineDynamicSegDataSet()` and `saveDynamicChips()`.
+  Chips created with earlier versions of `makeChips()` should be regenerated and models trained
+  on them should be retrained before using `predictSpatial()`.
+* `assessDL()` no longer assigns class names to the wrong rows and columns of the confusion matrix
+  when the names are not in alphabetical order. `cropFactorPred` is now applied to the predictions
+  as opposed to the model input.
+* `callback_ema()` now maintains and applies the moving average. Previously, it had no effect.
+* `callback_freeze_stages()` now stops all updates to frozen parameters. Previously, they were still
+  updated by optimizers that use momentum or weight decay.
+* Added `callback_edge_dist()`, which is required to use `useEdgeDist = TRUE` when training with luz.
+  Previously, the distance weights were silently ignored. The unified focal loss now raises an error
+  if `useEdgeDist = TRUE` and no distances are available.
+* The unified focal loss no longer produces `NaN` gradients when a class probability reaches 1.
+* `makeDynamicChipsSF()`: `extentCrop` now shrinks the extent, regardless of sign, and background
+  locations now respect `backgroundDist`.
+* `makeCrv()` and `defineTerrainSeg()` now use `cellSize` when calculating curvatures.
+* `makeCrv()` gains `mode = "tangential"`. Mean curvature now uses the standard definition, or the average
+  of profile and tangential curvature. Previously, it was the average of profile and planform curvature.
+* Profile curvature in `makeCrv()` and `defineTerrainSeg()` now uses the
+  standard definition. Previously, it was divided by the cube of the slope gradient, which inflated values
+  on gentle slopes.
+* `makeBoundaryDistance()` now returns distances in pixels for small chips without a coordinate
+  reference system, which were previously treated as longitude/latitude.
+* `predictSpatial()` no longer leaves unpredicted cells when the image is only one chip wide or tall.
+  Strides larger than `chpSize - 2*crop` are reduced, with a warning, to avoid gaps.
+* The torch-based terrain functions and `defineTerrainSeg()` now replicate edge cells as opposed to
+  padding with zeros, which created artifacts along the raster border.
+* `makeTRI()` no longer treats the center cell as its own neighbor, which added a fraction of the
+  elevation to every result. Missing cells now only impact cells within `roughRadius` as opposed to the
+  surrounding square window.
+* `makeAspect()` now assigns neutral values to flat cells for `"northness"`, `"eastness"`, and `"sei"`
+  (0) and `"trasp"` (0.5).
+* Photometric augmentations no longer clamp normalized data to 0 to 1. Contrast augmentations now work
+  for any number of bands. Hue and saturation are skipped, with a warning, if there are not three bands.
+* Batch normalization statistics of frozen layers are no longer updated during training.
+* `defineUNet()` now uses residual connections when `btnBlock = "dws"` and `useRes = TRUE`, and the ASPP
+  module now supports `actFunc = "gelu"`.
+
+## Other bug fixes
+
+* `defineEfficientUNetB2()` works with current versions of torchvision and supports inputs that do not
+  have three channels and `useASPP = TRUE`.
+* `load_weights(encoderOnly = TRUE)` no longer fails.
+* `defineTerrainSeg()` no longer requires a GPU.
+* `assessRaster()` and `assessDL()` support classes that are missing from the predictions and/or reference
+  data. `assessRaster()` gains a `cCodes` argument, and its default `mappings` now work.
+* `makeDynamicChipsSF()` accepts formats with a geometry column that is not named "geometry", such as
+  GeoPackages.
+* `makeChips()` accepts SpatRaster objects, as documented.
+* `defineUnifiedFocalLoss()` and `defineUnifiedFocalLossDS()` no longer fail if `classAvgDist = TRUE`.
+* `viewChips()` no longer fails if `nSamps` is not equal to `cCnt * rCnt`.
+
+# geodl 0.4.0
 
 * `defineUNet()` now subsumes the former `defineCBAMUNet()` and `defineConvNeXtUNet()`
   variants, which have been removed:
@@ -39,6 +110,15 @@
     since their input and output channel counts always match). Note this changes the
     default `btnBlock = "aspp"` bottleneck from always-residual (`asppBlkR`) to
     residual only when `useRes = TRUE`, matching `defineUNet()`/`defineDLab()`.
+* `\donttest{}` examples for the `luz_metric_*()` functions are now skipped when
+  the torch runtime (Lantern) is not installed. This fixes the CRAN donttest
+  failure that led to the package being archived.
+* Plotting functions (`viewBatch()`, `viewBatchPreds()`, `viewChips()`,
+  `viewDist()`) now restore the user's graphical parameters on exit.
+* Informational output from callbacks and model constructors now uses `message()`
+  instead of `cat()`, so it can be suppressed with `suppressMessages()`.
+* Added return value documentation for the terrain functions (`makeSlope()`,
+  `makeAspect()`, `makeHillshade()`, `makeTPI()`, `makeTRI()`, `makeCrv()`).
 
 # geodl 0.3.3
 

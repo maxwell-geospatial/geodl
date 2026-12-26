@@ -2,7 +2,7 @@
 % Please edit documentation in R/makeDynamicChipsSF.R
 \name{makeDynamicChipsSF}
 \alias{makeDynamicChipsSF}
-\title{makeDynamicChipsSF}
+\title{Define chip locations for dynamic generation}
 \usage{
 makeDynamicChipsSF(
   pntPth,
@@ -32,31 +32,34 @@ code) and "class" (text class name) columns.}
 \item{featPth}{Full folder path or relative path to vector polygon features used as the mask source.
 Must include final forward slash.}
 
-\item{featName}{File name of polygon feature layer including file extension.}
+\item{featName}{File name of polygon feature layer including file extension. Must contain a "code"
+(numeric class code) column.}
 
 \item{extentPth}{Full folder path or relative path to vector extent. Must include final forward slash.}
 
 \item{extentName}{File name of extent including file extension.}
 
-\item{extentCrop}{Amount to crop extent to avoid edge effects. We recommend cropping
-the extent more than the size of the chips you will use to avoid chips with NA cells. Default is 50 cells.}
+\item{extentCrop}{Distance, in map units, by which to shrink the extent inward to avoid edge effects.
+The sign is ignored, so 50 and -50 both crop the extent by 50. We recommend at least half of the width
+of the chips in map units to avoid chips with NA cells. Default is 50. Use 0 for no cropping.}
 
 \item{imgPth}{Path to image or predictor variable raster data. Must include the final forward slash.}
 
 \item{imgName}{File name of image or predictor variable raster data including file extension.}
 
-\item{doBackground}{Whether or not to randomly select background cells. Default is FALSE.}
+\item{doBackground}{TRUE or FALSE. Whether or not to add randomly selected background locations. Default is FALSE.}
 
-\item{backgroundCnt}{Number of background cells to select.}
+\item{backgroundCnt}{Number of background locations to select. Only required if doBackground = TRUE.}
 
-\item{backgroundDist}{Minimum allowed distance between randomly selected background locations and
-boundaries of reference features.}
+\item{backgroundDist}{Minimum allowed distance, in map units, between randomly selected background
+locations and reference features. Locations inside of features are never selected.
+Only required if doBackground = TRUE.}
 
-\item{useSeed}{Whether or not to set a random seed for replicability. Default is FALSE.}
+\item{useSeed}{TRUE or FALSE. Whether or not to set a random seed for replicability. Default is FALSE.}
 
-\item{seed}{Random seed value.}
+\item{seed}{Random seed value. Only required if useSeed = TRUE.}
 
-\item{doShuffle}{Whether or not to shuffle the rows in the resulting table. Default is FALSE.}
+\item{doShuffle}{TRUE or FALSE. Whether or not to shuffle the rows in the resulting table. Default is FALSE.}
 }
 \value{
 sf dataframe object of center locations for chip creation with associated information as attributes.
@@ -72,14 +75,14 @@ full spatial extent defined by the extent object. If not, a smaller extent shoul
 which predictor variables are available.
 
 The input point layer must contain a "code" column of numeric class codes and a "class" column of
-text class names. The input polygon feature layer is used only as the mask source during training
-and is not required to share attributes with the point layer, but must also contain "code" and
-"class" columns if class-specific masking is expected downstream.
+text class names. The input polygon feature layer is used to generate the masks and must contain a
+"code" column of numeric class codes. Cells that are not inside of a polygon are assigned a code of 0.
 
 The extent can be cropped to avoid generating chips without a full set of cells available. We recommend
-cropping by a factor larger than 50\% the width/height of the desired chip size.
+cropping by at least half of the width of the chips in map units. For example, chips with a size of 512 cells
+and a cell size of 2 m are 1,024 m wide, so the extent should be cropped by at least 512 m.
 
-The tool returns a sf dataframe with class name ("class"), class numeric code ("code"), path to the
+The function returns an sf dataframe with a unique chip number ("chipID"), class name ("class"), class numeric code ("code"), path to the
 image or predictor variables ("imgPth"), name of the image or predictor variables ("imgName"), the
 path to the input point layer ("pntPth"), the file name of the input point layer ("pntName"), the
 path to the input polygon features ("featPth"), the file name of the input polygon features

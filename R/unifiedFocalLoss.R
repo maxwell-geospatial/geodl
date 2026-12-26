@@ -1,4 +1,4 @@
-#' defineUnifiedFocalLoss
+#' Define a unified focal loss
 #'
 #' Define a loss for semantic segmentation using a modified unified focal loss framework as a subclass of torch::nn_module()
 #'
@@ -50,6 +50,9 @@
 #' argument to \code{forward(pred, target, dist)}. The tensor should have shape (N, 1, H, W) and
 #' contain the per-pixel distances produced by \code{makeBoundaryDistance}, stacked into a batch.
 #' Pixels at a class boundary have distance 0; distance increases away from boundaries.
+#' luz only passes the predictions and target to the loss, so \code{callback_edge_dist} must be
+#' included in the list of callbacks when training with luz. An error is raised if no distances
+#' are available.
 #'
 #' Three edge-weighting modes are available via \code{edgeMode}:
 #' \itemize{
@@ -61,13 +64,13 @@
 #'         \code{minWght} at \code{distThreshold} (when \code{prioritizeEdge = TRUE}), or from
 #'         \code{minWght} to \code{maxWght} (when \code{prioritizeEdge = FALSE}). Beyond
 #'         \code{distThreshold} the weight is clamped to the far-end value.
-#'   \item \code{"gaussian"}: weight follows a Gaussian curve centred at distance 0. The curve
+#'   \item \code{"gaussian"}: weight follows a Gaussian curve centered at distance 0. The curve
 #'         uses sigma = distThreshold / 3 so that the weight is approximately \code{minWght}
 #'         at \code{distThreshold} and falls to exactly \code{minWght} beyond it.
 #'         Direction is controlled by \code{prioritizeEdge} as above.
 #' }
 #'
-#' @param nCls Number of classes being differentiated.
+#' @param nCls Number of classes being differentiated. Default is 3.
 #' @param cropFactorMsk Number of rows and columns of cells to not include for mask in assessment to
 #' minimize edge effects. Default is 0 or no cropping.
 #' @param cropFactorPred Number of rows and columns of cells to not include for prediction in assessment to
@@ -79,15 +82,15 @@
 #' weight on the region-based loss.
 #' @param gamma Parameter that controls weighting applied to difficult-to-predict pixels (for
 #' distribution-based losses) or difficult-to-predict classes (for region-based losses). Smaller values increase the
-#' weight applied to difficult samples or classes. Default is 1, or no focal weighting is applied. Value must be
-#' less than or equal to 1 and larger than 0.
+#' weight applied to difficult samples or classes. A value of 1 equates to no focal weighting. Value must be
+#' less than or equal to 1 and larger than 0. Default is 0.5.
 #' @param delta Parameter that controls the relative weightings of false positive and false negative errors for
 #' each class. Different weightings can be provided for each class. The default is 0.6, which results in prioritizing
 #' false negative errors relative to false positive errors.
 #' @param smooth Smoothing factor to avoid divide-by-zero errors and provide numeric stability. Default is 1e-8.
 #' Recommend using the default.
 #' @param zeroStart TRUE or FALSE. If class indices start at 0 as opposed to 1, this should be set to
-#' TRUE. This is required  to implement one-hot encoding since R starts indexing at 1. Default is TRUE.
+#' TRUE. This is required to implement one-hot encoding since R starts indexing at 1. Default is TRUE.
 #' @param clsWghtsDist Vector of class weights for use in calculating a weighted version of the CE loss.
 #' Default is for all classes to be equally weighted.
 #' @param clsWghtsReg Vector of class weights for use in calculating a weighted version of the
@@ -95,11 +98,12 @@
 #' @param useLogCosH TRUE or FALSE. Whether or not to apply a logCosH transformation to the region-based
 #' loss. Default is FALSE.
 #' @param useEdgeDist TRUE or FALSE. Whether to apply distance-to-class-boundary weights during loss
-#' computation. When TRUE a \code{dist} tensor must be supplied to \code{forward}. Default is FALSE.
+#' computation. When TRUE a \code{dist} tensor must be supplied to \code{forward} or, when training
+#' with luz, provided using \code{\link{callback_edge_dist}}. Default is FALSE.
 #' @param prioritizeEdge TRUE or FALSE. When \code{useEdgeDist = TRUE}, controls which pixels receive
 #' the higher weight. If TRUE (default), pixels near class boundaries (small distance) receive
 #' \code{maxWght} and pixels far from boundaries receive \code{minWght}. If FALSE, the weighting is
-#' reversed so that non-edge pixels are emphasised.
+#' reversed so that non-edge pixels are emphasized.
 #' @param edgeMode Character string specifying how the distance is converted to a per-pixel weight.
 #' One of \code{"threshold"}, \code{"linear"}, or \code{"gaussian"}. Default is \code{"threshold"}.
 #' See the Details section for a full description of each mode.
@@ -125,8 +129,9 @@
 #' mirrors the macro-averaging philosophy already used by the region-based loss and can
 #' give better gradient signal to under-represented classes under severe class imbalance.
 #' Note that if a class has no pixels in a given batch its contribution is effectively
-#' zero for that step, consistent with the behaviour of the region-based loss.
-#' @param device Define device being used for computation. Define using torch_device().
+#' zero for that step, consistent with the behavior of the region-based loss.
+#' @param device Device being used for computation. Can be a string or be defined using torch::torch_device().
+#' Default is "cuda". Use "cpu" if a CUDA-enabled GPU is not available.
 #' @return Loss metric for use in training process.
 #' @export
 defineUnifiedFocalLoss <- torch::nn_module(
@@ -168,6 +173,8 @@ defineUnifiedFocalLoss <- torch::nn_module(
     self$applyDistWght   <- applyDistWght
     self$labelSmoothing  <- labelSmoothing
     self$classAvgDist    <- classAvgDist
+    # Holds the current batch's distance grids when set by callback_edge_dist()
+    self$distEnv         <- new.env(parent = emptyenv())
 
     if (labelSmoothing < 0 || labelSmoothing >= 1)
       stop("labelSmoothing must be in [0, 1).")
@@ -250,7 +257,11 @@ defineUnifiedFocalLoss <- torch::nn_module(
     # Compute per-pixel edge weight map -------------------------------------------
     # edgeWghtMap: (N, 1, H, W) — broadcasts over the class dimension in region loss
     # edgeWghtFlat: (N, H, W)   — matches the shape of the per-pixel distribution loss
-    useEdgeWgt <- self$useEdgeDist && !is.null(dist)
+    useEdgeWgt <- self$useEdgeDist
+    if (useEdgeWgt && is.null(dist)) dist <- self$distEnv$dist
+    if (useEdgeWgt && is.null(dist))
+      stop("useEdgeDist = TRUE but no distance grid was provided. Pass 'dist' to the loss or, ",
+           "when training with luz, add callback_edge_dist() to the list of callbacks.")
     if (useEdgeWgt) {
       dist <- cropTensor(dist, crpFactor=self$cropFactorMsk)
       dist <- dist$to(dtype=torch::torch_float32(), device=self$device)
@@ -312,7 +323,8 @@ defineUnifiedFocalLoss <- torch::nn_module(
       }
 
       # Shared per-pixel focal modifier — weighting strategy diverges below
-      focalMod <- (1.0 - pt)**(1.0 - self$gammaT)  # (N, H, W)
+      # Clamped since the gradient is not finite when pt = 1
+      focalMod <- torch::torch_clamp(1.0 - pt, min=1e-7)**(1.0 - self$gammaT)  # (N, H, W)
 
       if (self$classAvgDist) {
         # Per-class mean focal CE, then weighted average across classes ----------
@@ -333,7 +345,7 @@ defineUnifiedFocalLoss <- torch::nn_module(
         # Sum focal CE over all pixels belonging to each class: (C,)
         perClsSum  <- torch::torch_sum(
           focalCE$unsqueeze(2L) * target_one_hot, dim=c(1L, 3L, 4L))
-        normPerCls <- torch::torch_clamp(normPerCls, min=self$smoothT)
+        normPerCls <- torch::torch_clamp(normPerCls, min=self$smooth)
         perClsMean <- perClsSum / normPerCls  # (C,)
 
         # Weighted average of per-class means
@@ -376,7 +388,7 @@ defineUnifiedFocalLoss <- torch::nn_module(
       mTI <- (tps + self$smoothT) /
              (tps + ((1.0 - self$deltaT) * fps) + (self$deltaT * fns) + self$smoothT)
 
-      regMetric <- (1.0 - mTI)**self$gammaRepT
+      regMetric <- torch::torch_clamp(1.0 - mTI, min=1e-7)**self$gammaRepT
       regMetric <- regMetric * self$clsWghtsRegT
       regMetric <- torch::torch_sum(regMetric) / torch::torch_sum(self$clsWghtsRegT)
 
@@ -398,7 +410,7 @@ defineUnifiedFocalLoss <- torch::nn_module(
 )
 
 
-#' defineUnifiedFocalLossDS
+#' Define a unified focal loss for deep supervision
 #'
 #' Define a loss for geospatial semantic segmentation using a modified unified focal loss framework as a subclass of torch::nn_module() when using deep supervision.
 #'
@@ -438,11 +450,12 @@ defineUnifiedFocalLoss <- torch::nn_module(
 #' Dice loss, focal Dice loss, Tversky loss, and focal Tversky loss.
 #'
 #' When \code{useEdgeDist = TRUE} a distance-to-class-boundary tensor must be passed as the third
-#' argument to \code{forward(pred, target, dist)}. The same distance tensor is applied to all
+#' argument to \code{forward(pred, target, dist)} or, when training with luz, provided using
+#' \code{callback_edge_dist}. The same distance tensor is applied to all
 #' decoder-output losses. See \code{defineUnifiedFocalLoss} for a full description of the
 #' edge-distance weighting options.
 #'
-#' @param nCls Number of classes being differentiated.
+#' @param nCls Number of classes being differentiated. Default is 3.
 #' @param cropFactorMsk Number of rows and columns of cells to not include for mask in assessment to
 #' minimize edge effects. Default is 0 or no cropping.
 #' @param cropFactorPred Number of rows and columns of cells to not include for prediction in assessment to
@@ -461,15 +474,15 @@ defineUnifiedFocalLoss <- torch::nn_module(
 #' weight on the region-based loss.
 #' @param gamma Parameter that controls weighting applied to difficult-to-predict pixels (for
 #' distribution-based losses) or difficult-to-predict classes (for region-based losses). Smaller values increase the
-#' weight applied to difficult samples or classes. Default is 1, or no focal weighting is applied. Value must be
-#' less than or equal to 1 and larger than 0.
+#' weight applied to difficult samples or classes. A value of 1 equates to no focal weighting. Value must be
+#' less than or equal to 1 and larger than 0. Default is 0.5.
 #' @param delta Parameter that controls the relative weightings of false positive and false negative errors for
 #' each class. Different weightings can be provided for each class. The default is 0.6, which results in prioritizing
 #' false negative errors relative to false positive errors.
 #' @param smooth Smoothing factor to avoid divide-by-zero errors and provide numeric stability. Default is 1e-8.
 #' Recommend using the default.
 #' @param zeroStart TRUE or FALSE. If class indices start at 0 as opposed to 1, this should be set to
-#' TRUE. This is required  to implement one-hot encoding since R starts indexing at 1. Default is TRUE.
+#' TRUE. This is required to implement one-hot encoding since R starts indexing at 1. Default is TRUE.
 #' @param clsWghtsDist Vector of class weights for use in calculating a weighted version of the CE loss.
 #' Default is for all classes to be equally weighted.
 #' @param clsWghtsReg Vector of class weights for use in calculating a weighted version of the
@@ -477,7 +490,8 @@ defineUnifiedFocalLoss <- torch::nn_module(
 #' @param useLogCosH TRUE or FALSE. Whether or not to apply a logCosH transformation to the region-based
 #' loss. Default is FALSE.
 #' @param useEdgeDist TRUE or FALSE. Whether to apply distance-to-class-boundary weights during loss
-#' computation. When TRUE a \code{dist} tensor must be supplied to \code{forward}. Default is FALSE.
+#' computation. When TRUE a \code{dist} tensor must be supplied to \code{forward} or, when training
+#' with luz, provided using \code{\link{callback_edge_dist}}. Default is FALSE.
 #' @param prioritizeEdge TRUE or FALSE. When \code{useEdgeDist = TRUE}, controls which pixels receive
 #' the higher weight. If TRUE (default), pixels near class boundaries receive \code{maxWght} and
 #' pixels far from boundaries receive \code{minWght}. If FALSE, the weighting is reversed.
@@ -498,7 +512,8 @@ defineUnifiedFocalLoss <- torch::nn_module(
 #' @param classAvgDist TRUE or FALSE. When TRUE, the distribution loss is computed as a
 #' weighted average of per-class focal cross-entropy means rather than a pixel-level
 #' weighted mean. See \code{defineUnifiedFocalLoss} for a full description. Default is FALSE.
-#' @param device Define device being used for computation. Define using torch_device().
+#' @param device Device being used for computation. Can be a string or be defined using torch::torch_device().
+#' Default is "cuda". Use "cpu" if a CUDA-enabled GPU is not available.
 #' @return Loss metric for use in training process.
 #' @export
 defineUnifiedFocalLossDS <- torch::nn_module(

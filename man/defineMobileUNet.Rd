@@ -2,7 +2,7 @@
 % Please edit documentation in R/segModels.R
 \name{defineMobileUNet}
 \alias{defineMobileUNet}
-\title{defineMobileUNet}
+\title{Define a UNet model with a MobileNet-v2 encoder}
 \usage{
 defineMobileUNet(
   inChn = 3,
@@ -25,15 +25,16 @@ defineMobileUNet(
 this can be either 1 or 2. If 2, the problem is treated as a multiclass problem,
 and a multiclass loss metric should be used. Default is 3.}
 
-\item{pretrainedEncoder}{TRUE or FALSE. Whether or not to initialized using pre-trained
+\item{pretrainedEncoder}{TRUE or FALSE. Whether or not to initialize using pre-trained
 ImageNet weights for the MobileNet-v2 encoder. Default is TRUE.}
 
-\item{freezeEncoder}{TRUE or FALSE. Whether or not to freeze the encoder during training. T
-he default is TRUE. If TRUE, only the decoder component is trained.}
+\item{freezeEncoder}{TRUE or FALSE. Whether or not to freeze the encoder during training.
+The default is TRUE. If TRUE, only the decoder component is trained.}
 
 \item{avgImNetWeights}{TRUE or FALSE. If three predictor variables are provided
-and ImageNet weights are used, whether or not to use the original weights or average them.
-Default is FALSE.}
+and ImageNet weights are used, whether to average the weights in the first layer (TRUE) or use the
+original weights (FALSE). If the number of predictor variables is not three, the weights are always
+averaged regardless of this argument. Default is FALSE.}
 
 \item{actFunc}{Defines activation function to use throughout the network (note
 that MobileNet-v2 layers are not impacted). "relu" = rectified linear unit (ReLU);
@@ -48,8 +49,8 @@ the predictions are returned as a list object containing the 4 predictions. If F
 only the final prediction at the original resolution is returned. Default is FALSE
 or deep supervision is not implemented.}
 
-\item{dcChn}{Vector of 4 integers defining the number of output feature
-maps for each of the 4 decoder blocks. Default is 128, 64, 32, and 16.}
+\item{dcChn}{Vector of 5 integers defining the number of output feature
+maps for each of the 5 decoder blocks. Default is 256, 128, 64, 32, and 16.}
 
 \item{negative_slope}{If actFunc = "lrelu", specifies the negative slope term
 to use. Default is 0.01.}
@@ -61,7 +62,7 @@ decoder stages d1, d2, d3, d4, d5 (in that order). Call
 per-stage learning rates. Default is NULL (single learning rate).}
 }
 \value{
-ModileUNet model instance as torch nn_module
+MobileUNet model instance as torch nn_module.
 }
 \description{
 Define a UNet architecture for geospatial semantic segmentation with a MobileNet-v2 backbone.
@@ -72,7 +73,15 @@ inspired by a blog post by Sigrid Keydana available
 \href{https://blogs.rstudio.com/ai/posts/2021-10-29-segmentation-torch-android/}{here}. This architecture
 has 6 blocks in the encoder (including the bottleneck) and 5 blocks in the decoder. The user is able to implement
 deep supervision (useDS = TRUE) and attention gates along the skip connections (useAttn = TRUE). If ImageNet weights
-are used and more then three predictor variables are provided, ImageNet weights in the layer of the encoder block are
-averaged. If three channels or predictor variables are provided, the user can specify to user the ImageNet weights or
-average them.
+are used and the number of predictor variables is not three, the ImageNet weights in the first layer of the encoder are
+averaged. If three channels or predictor variables are provided, the user can choose to use the original ImageNet
+weights or average them.
+
+The model instance has the following methods:
+\itemize{
+\item \code{load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)} loads a saved state dictionary (e.g.,
+a file written by \code{\link{callback_save_model_state_dict}}) into the full model or only the encoder.
+\item \code{freeze_encoder(freeze = TRUE)} freezes or unfreezes the encoder.
+\item \code{get_param_groups(stageLRs)} returns optimizer parameter groups with a learning rate for each stage.
+}
 }

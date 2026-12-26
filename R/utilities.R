@@ -1,12 +1,17 @@
-#' countParams
+#' Count model parameters
 #'
-#' Count the number of trainable parameters in a model.
+#' Count the number of trainable and non-trainable parameters in a model.
 #'
-#' Count the number of trainable parameters in an instantiated model subclassed from nn_module().
+#' Count the number of trainable and non-trainable (i.e., frozen) parameters in an instantiated model subclassed
+#' from nn_module(). The example data are passed through the model to determine the size of the output.
 #'
-#' @param model instantiated model object as nn_module subclass as opposed to luz fitted object.
-#' @param test_data Example tensor of the correct shape for the model being explored.
-#' @returns Counts of model parameters.
+#' @param model Instantiated model object as nn_module subclass as opposed to luz fitted object.
+#' @param test_data Example tensor of the correct shape for the model being explored (mini-batch, channels,
+#' height, width). Must be on the same device as the model.
+#' @returns List object containing the total number of trainable (\code{$total_trainable}) and non-trainable
+#' (\code{$total_non_trainable}) parameters, a data frame of counts by layer (\code{$layer_params}), and the shape
+#' of the input (\code{$input_size}) and output (\code{$output_size}) tensors. Models that return a list of
+#' predictions (i.e., when using deep supervision) are not supported.
 #' @export
 countParams <- function(model, test_data) {
   # Extract the named parameters from the model
@@ -54,15 +59,16 @@ countParams <- function(model, test_data) {
   )
 }
 
-#' callback_save_model_state_dict
+#' Save the model state dictionary after each epoch
 #'
 #' Save the model state dictionary to disk at the end of each epoch as a .pt file.
 #' For use within luz training loop.
 #'
 #' @importFrom luz luz_callback
 #'
-#' @param save_dir path and directory to save state dictionary files
-#' @param prefix prefix for file name. Default is "model_epoch". The suffix
+#' @param save_dir Path to the directory in which to save state dictionary files. Default is ".", or the
+#' current working directory.
+#' @param prefix Prefix for file name. Default is "model_epoch". The suffix
 #' is the epoch number.
 #' @returns No R object is returned. The state dictionary is saved to disk as a .pt file.
 #' @export
@@ -83,12 +89,12 @@ callback_save_model_state_dict <- luz::luz_callback(
       sprintf("%s_%03d.pt", self$prefix, epoch)
     )
     torch::torch_save(model_state, file_path)
-    cat(sprintf("Saved model state dict to: %s\n", file_path))
+    message(sprintf("Saved model state dict to: %s", file_path))
   }
 )
 
 
-#' callback_per_stage_optimizer
+#' Use per-stage learning rates
 #'
 #' Replace the luz optimizer with per-stage parameter groups at the start of training.
 #'
@@ -97,10 +103,11 @@ callback_save_model_state_dict <- luz::luz_callback(
 #' optimizer with one built from the per-stage parameter groups. This allows
 #' different learning rates to be assigned to different stages of the network
 #' when using models that support \code{stageLRs} (e.g. \code{defineUNet},
-#' \code{defineMobileUNet}, \code{defineUNet3p}, \code{defineEfficientUNetB2}).
+#' \code{defineMobileUNet}, \code{defineResNetUNet}, \code{defineUNet3p}, and
+#' \code{defineEfficientUNetB2}).
 #'
 #' This callback must be placed \strong{before} any learning rate scheduler
-#' callback in the \code{callbacks} list so that the scheduler is initialised
+#' callback in the \code{callbacks} list so that the scheduler is initialized
 #' against the per-stage optimizer rather than the original flat one.
 #'
 #' When using \code{torch::lr_one_cycle} alongside this callback, pass
@@ -135,7 +142,7 @@ callback_per_stage_optimizer <- luz::luz_callback(
 )
 
 
-#' callback_freeze_stages
+#' Freeze model stages during training
 #'
 #' Progressively freeze model stage parameters during training.
 #'
@@ -146,10 +153,12 @@ callback_per_stage_optimizer <- luz::luz_callback(
 #' updated by the optimizer for the remainder of training.
 #'
 #' Component names must match the submodule field names used inside the model.
-#' For \code{defineUNet} and \code{defineUNet3p} the stage names are
+#' For \code{defineUNet} the stage names are
 #' \code{"e1"}, \code{"e2"}, \code{"e3"}, \code{"e4"}, \code{"btn"},
-#' \code{"d1"}, \code{"d2"}, \code{"d3"}, \code{"d4"}. For
-#' \code{defineMobileUNet} and \code{defineEfficientUNetB2} there are five
+#' \code{"d1"}, \code{"d2"}, \code{"d3"}, \code{"d4"}. For \code{defineUNet3p}
+#' they are \code{"encoder1"} through \code{"encoder4"}, \code{"btn"}, and
+#' \code{"d1Blk"} through \code{"d4Blk"}. For
+#' \code{defineMobileUNet}, \code{defineResNetUNet}, and \code{defineEfficientUNetB2} there are five
 #' encoder stages (\code{"e1"} through \code{"e5"}) and five decoder stages
 #' (\code{"d1"} through \code{"d5"}). Attention gate and squeeze-and-excitation
 #' submodules (\code{"ag1"}, \code{"se1"}, etc.) can also be named.
@@ -213,16 +222,21 @@ callback_freeze_stages <- luz::luz_callback(
         comp <- self$ctx$model[[comp_name]]
         if (is.null(comp)) {
           warning(sprintf(
-            "callback_freeze_stages: '%s' not found in model — skipping.",
+            "callback_freeze_stages: '%s' not found in model - skipping.",
             comp_name
           ))
           next
         }
-        for (p in comp$parameters) p$requires_grad_(FALSE)
+        for (p in comp$parameters) {
+          p$requires_grad_(FALSE)
+          # Optimizers skip parameters without a gradient. A zeroed gradient would
+          # still be updated through momentum and weight decay.
+          p$grad <- NULL
+        }
         n_params <- sum(vapply(comp$parameters, function(p) as.numeric(p$numel()), numeric(1L)))
         self$frozen <- c(self$frozen, comp_name)
-        cat(sprintf(
-          "Epoch %d: froze '%s' (%s parameters)\n",
+        message(sprintf(
+          "Epoch %d: froze '%s' (%s parameters)",
           epoch, comp_name, format(n_params, big.mark = ",")
         ))
       }
@@ -231,7 +245,7 @@ callback_freeze_stages <- luz::luz_callback(
 )
 
 
-#' callback_unfreeze_stages
+#' Unfreeze model stages during training
 #'
 #' Progressively unfreeze previously frozen model stage parameters during training.
 #'
@@ -242,10 +256,12 @@ callback_freeze_stages <- luz::luz_callback(
 #' epochs are supported via the \code{schedule} argument.
 #'
 #' Component names must match the submodule field names used inside the model.
-#' For \code{defineUNet} and \code{defineUNet3p} the stage names are
+#' For \code{defineUNet} the stage names are
 #' \code{"e1"}, \code{"e2"}, \code{"e3"}, \code{"e4"}, \code{"btn"},
-#' \code{"d1"}, \code{"d2"}, \code{"d3"}, \code{"d4"}. For
-#' \code{defineMobileUNet} and \code{defineEfficientUNetB2} there are five
+#' \code{"d1"}, \code{"d2"}, \code{"d3"}, \code{"d4"}. For \code{defineUNet3p}
+#' they are \code{"encoder1"} through \code{"encoder4"}, \code{"btn"}, and
+#' \code{"d1Blk"} through \code{"d4Blk"}. For
+#' \code{defineMobileUNet}, \code{defineResNetUNet}, and \code{defineEfficientUNetB2} there are five
 #' encoder stages (\code{"e1"} through \code{"e5"}) and five decoder stages
 #' (\code{"d1"} through \code{"d5"}).
 #'
@@ -314,7 +330,7 @@ callback_unfreeze_stages <- luz::luz_callback(
         comp <- self$ctx$model[[comp_name]]
         if (is.null(comp)) {
           warning(sprintf(
-            "callback_unfreeze_stages: '%s' not found in model — skipping.",
+            "callback_unfreeze_stages: '%s' not found in model - skipping.",
             comp_name
           ))
           next
@@ -322,8 +338,8 @@ callback_unfreeze_stages <- luz::luz_callback(
         for (p in comp$parameters) p$requires_grad_(TRUE)
         n_params <- sum(vapply(comp$parameters, function(p) as.numeric(p$numel()), numeric(1L)))
         self$unfrozen <- c(self$unfrozen, comp_name)
-        cat(sprintf(
-          "Epoch %d: unfroze '%s' (%s parameters)\n",
+        message(sprintf(
+          "Epoch %d: unfroze '%s' (%s parameters)",
           epoch, comp_name, format(n_params, big.mark = ",")
         ))
       }
@@ -332,7 +348,7 @@ callback_unfreeze_stages <- luz::luz_callback(
 )
 
 
-#' callback_ema
+#' Maintain an exponential moving average of model weights
 #'
 #' Maintain an exponential moving average (EMA) of model weights during training.
 #'
@@ -347,7 +363,7 @@ callback_unfreeze_stages <- luz::luz_callback(
 #' The saved file is fully compatible with
 #' \code{model$load_state_dict(torch::torch_load(path))} and can be used
 #' directly for inference without any additional steps. Non-parameter buffers
-#' such as batch normalisation running statistics are taken from the live model
+#' such as batch normalization running statistics are taken from the live model
 #' and are not averaged, which is the standard EMA practice.
 #'
 #' The update rule applied after each training batch is:
@@ -358,7 +374,7 @@ callback_unfreeze_stages <- luz::luz_callback(
 #'
 #' During \code{warmup_steps} the shadow weights are set equal to the current
 #' training weights at every batch rather than applying the EMA rule. This
-#' prevents early random-initialisation values from being mixed into the
+#' prevents early random-initialization values from being mixed into the
 #' average.
 #'
 #' @param decay Numeric scalar in \code{(0, 1)} controlling the smoothing
@@ -401,7 +417,8 @@ callback_ema <- luz::luz_callback(
       dir.create(save_dir, showWarnings = FALSE, recursive = TRUE)
   },
 
-  on_train_start = function() {
+  # on_train_begin fires every epoch, so the shadow weights are initialized here
+  on_fit_begin = function() {
     params <- self$ctx$model$named_parameters()
     self$shadow <- lapply(params, function(p) p$detach()$clone())
   },
@@ -410,26 +427,31 @@ callback_ema <- luz::luz_callback(
     self$step  <- self$step + 1L
     params     <- self$ctx$model$named_parameters()
     if (self$step <= self$warmup_steps) {
-      for (nm in names(self$shadow))
-        self$shadow[[nm]]$copy_(params[[nm]]$detach())
+      torch::with_no_grad({
+        for (nm in names(self$shadow)) self$shadow[[nm]]$copy_(params[[nm]])
+      })
       return(invisible(NULL))
     }
     d <- self$decay
-    for (nm in names(self$shadow))
-      self$shadow[[nm]] <- self$shadow[[nm]] * d + params[[nm]]$detach() * (1 - d)
+    torch::with_no_grad({
+      for (nm in names(self$shadow))
+        self$shadow[[nm]]$mul_(d)$add_(params[[nm]] * (1 - d))
+    })
   },
 
-  on_valid_epoch_begin = function() {
+  on_valid_begin = function() {
     params      <- self$ctx$model$named_parameters()
     self$backup <- lapply(params, function(p) p$detach()$clone())
-    for (nm in names(self$shadow))
-      params[[nm]]$copy_(self$shadow[[nm]])
+    torch::with_no_grad({
+      for (nm in names(self$shadow)) params[[nm]]$copy_(self$shadow[[nm]])
+    })
   },
 
-  on_valid_epoch_end = function() {
+  on_valid_end = function() {
     params <- self$ctx$model$named_parameters()
-    for (nm in names(self$backup))
-      params[[nm]]$copy_(self$backup[[nm]])
+    torch::with_no_grad({
+      for (nm in names(self$backup)) params[[nm]]$copy_(self$backup[[nm]])
+    })
     self$backup <- NULL
   },
 
@@ -444,12 +466,12 @@ callback_ema <- luz::luz_callback(
       sprintf("%s_%03d.pt", self$prefix, epoch)
     )
     torch::torch_save(state, file_path)
-    cat(sprintf("Saved EMA state dict to: %s\n", file_path))
+    message(sprintf("Saved EMA state dict to: %s", file_path))
   }
 )
 
 
-#' make_ds_weights
+#' Make deep supervision loss weights
 #'
 #' Create a shared mutable weight container for deep supervision loss weighting.
 #'
@@ -461,10 +483,12 @@ callback_ema <- luz::luz_callback(
 #'
 #' @param weights Numeric vector of initial loss weights. The first element is
 #'   the primary (full-resolution) output; subsequent elements are ancillary
-#'   outputs in coarsest-to-finest order. All values must be non-negative.
+#'   outputs in order of decreasing spatial resolution. All values must be
+#'   non-negative.
 #' @returns An R environment with a single element \code{$values} containing
 #'   the current weight vector. Passed by reference, so updates made by
-#'   \code{callback_ds_weight_decay} are immediately visible to \code{ds_loss}.
+#'   \code{callback_ds_weight_decay} are immediately visible to
+#'   the loss.
 #' @export
 make_ds_weights <- function(weights) {
   if (!is.numeric(weights) || any(weights < 0)) {
@@ -475,7 +499,7 @@ make_ds_weights <- function(weights) {
   e
 }
 
-#' callback_ds_weight_decay
+#' Decay deep supervision loss weights
 #'
 #' Decay ancillary deep supervision loss weights during luz training.
 #'
@@ -495,7 +519,7 @@ make_ds_weights <- function(weights) {
 #' }
 #'
 #' @param weight_env A weight environment created by \code{make_ds_weights} and
-#'   shared with \code{ds_loss}.
+#'   shared with \code{defineUnifiedFocalLossDS}.
 #' @param decay Character string, either \code{"linear"} (default) or
 #'   \code{"cosine"}.
 #' @param primary_only_frac Numeric value in \code{(0, 1)} specifying the
@@ -532,7 +556,7 @@ callback_ds_weight_decay <- luz::luz_callback(
   }
 )
 
-#' callback_training_log
+#' Log learning rates and loss weights
 #'
 #' Log per-epoch learning rates and deep supervision weights to a CSV file.
 #'
@@ -646,7 +670,7 @@ callback_training_log <- luz::luz_callback(
                          "useEdgeDist", "cropFactorMsk", "cropFactorPred", "zeroStart")
       if (!name %in% known_scalars) {
         warning(sprintf(
-          "callback_reconfigure_loss: unknown parameter '%s' — skipping.", name
+          "callback_reconfigure_loss: unknown parameter '%s' - skipping.", name
         ))
       } else {
         loss[[name]] <- value
@@ -656,7 +680,7 @@ callback_training_log <- luz::luz_callback(
 }
 
 
-#' callback_reconfigure_loss
+#' Reconfigure the unified focal loss during training
 #'
 #' Reconfigure the unified focal loss hyperparameters at specified epochs during training.
 #'
@@ -704,7 +728,7 @@ callback_training_log <- luz::luz_callback(
 #'   \describe{
 #'     \item{\code{epoch}}{Single integer. The training epoch at the end of which the
 #'       parameters are updated. The new values take effect from the following epoch onward.}
-#'     \item{\code{params}}{Named list of parameter name–value pairs to update. Names
+#'     \item{\code{params}}{Named list of parameter name-value pairs to update. Names
 #'       must match those listed in the Details section above.}
 #'   }
 #' @returns A luz callback object.
@@ -762,20 +786,69 @@ callback_reconfigure_loss <- luz::luz_callback(
         .apply_loss_param(inner, nm, item$params[[nm]], device)
       }
       updated <- paste(names(item$params), collapse = ", ")
-      cat(sprintf("Epoch %d: reconfigured loss — updated: %s\n", epoch, updated))
+      message(sprintf("Epoch %d: reconfigured loss - updated: %s", epoch, updated))
     }
   }
 )
 
 
-#' plotTrainingSchedule
+#' Pass boundary distances to the loss
 #'
-#' Visualise per-stage base learning rates, an optional LR scheduler trace,
+#' Pass distance-to-class-boundary grids to the unified focal loss during luz training.
+#'
+#' luz only provides the predictions and target to the loss function. When
+#' \code{useEdgeDist = TRUE}, this callback is needed to make the \code{dist} element of each
+#' batch available to \code{defineUnifiedFocalLoss} or \code{defineUnifiedFocalLossDS}. It is
+#' applied to both training and validation batches, so the training and validation datasets must
+#' both be created using \code{defineSegDataSet} with \code{useEdgeDist = TRUE}.
+#'
+#' @param loss An instantiated \code{defineUnifiedFocalLoss} or
+#'   \code{defineUnifiedFocalLossDS} object. Must be the same object passed as
+#'   \code{loss} to \code{luz::setup()}.
+#' @returns A luz callback object.
+#' @examples
+#' \dontrun{
+#' loss_fn <- defineUnifiedFocalLoss(nCls = 3, useEdgeDist = TRUE)
+#'
+#' fitted <- model |>
+#'   luz::setup(loss = loss_fn, optimizer = torch::optim_adamw) |>
+#'   luz::fit(train_dl, epochs = 20, valid_data = val_dl,
+#'             callbacks = list(callback_edge_dist(loss_fn)))
+#' }
+#' @importFrom luz luz_callback
+#' @export
+callback_edge_dist <- luz::luz_callback(
+  name = "edge_dist",
+
+  initialize = function(loss) {
+    # The DS loss stores the base loss as $loss
+    inner <- if (!is.null(loss$loss)) loss$loss else loss
+    if (!is.environment(inner$distEnv))
+      stop("loss must be a defineUnifiedFocalLoss or defineUnifiedFocalLossDS object.")
+    self$distEnv <- inner$distEnv
+  },
+
+  set_dist = function() {
+    dist <- self$ctx$batch$dist
+    if (is.null(dist))
+      stop("The batch does not contain a 'dist' element. Use defineSegDataSet() with useEdgeDist = TRUE.")
+    self$distEnv$dist <- dist
+  },
+
+  on_train_batch_begin = function() self$set_dist(),
+  on_valid_batch_begin = function() self$set_dist(),
+  on_train_batch_end   = function() self$distEnv$dist <- NULL,
+  on_valid_batch_end   = function() self$distEnv$dist <- NULL
+)
+
+#' Plot learning rate and loss weight schedules
+#'
+#' Visualize per-stage base learning rates, an optional LR scheduler trace,
 #' and deep supervision weight decay without running a training loop.
 #'
 #' Produces up to three panels depending on inputs. The left panel always shows
 #' a bar chart of per-stage base learning rates. When \code{scheduler} is
-#' supplied a centre panel shows the effective learning rate curve over all
+#' supplied a center panel shows the effective learning rate curve over all
 #' epochs. When \code{initialWeights} is supplied a right panel shows how each
 #' deep supervision weight evolves over epochs, replicating the exact decay
 #' applied by \code{callback_ds_weight_decay}.
@@ -820,7 +893,7 @@ callback_reconfigure_loss <- luz::luz_callback(
 #' @param stageNames Optional character vector of stage labels for the learning
 #'   rate chart. Defaults to \code{"Stage 1"}, \code{"Stage 2"}, ...
 #' @param scheduler Optional named list specifying an LR scheduler to
-#'   visualise. Must contain at least \code{type} (\code{"cosine_annealing"},
+#'   visualize. Must contain at least \code{type} (\code{"cosine_annealing"},
 #'   \code{"one_cycle"}, or \code{"step"}). See Details for per-type parameters.
 #' @returns Invisibly returns a named list with element \code{lr} (a data frame
 #'   of stage names and learning rates), \code{lr_trace} (a data frame of
@@ -1059,7 +1132,7 @@ plotTrainingSchedule <- function(stageLRs,
   invisible(out)
 }
 
-#' addCoordNoise
+#' Add random noise to point locations
 #'
 #' Add random positional noise to point geometries.
 #'
@@ -1127,7 +1200,7 @@ addCoordNoise <- function(x, amount,
   x
 }
 
-#' setSeed
+#' Set the random seed for R and torch
 #'
 #' Set a global random seed for reproducible geodl workflows.
 #'
@@ -1156,7 +1229,7 @@ addCoordNoise <- function(x, amount,
 #' }
 #'
 #' \strong{Call this before} creating the dataset, dataloader, and model,
-#' and before calling \code{luz::fit()} — any random draws that occur
+#' and before calling \code{luz::fit()} since any random draws that occur
 #' before seeding will not be reproducible.
 #'
 #' When \code{torch::dataloader()} is used with \code{num_workers > 0},
@@ -1204,4 +1277,69 @@ torch_is_available <- function() {
   })
 
   isTRUE(out)
+}
+
+# Internal helper: put batch normalization layers with frozen parameters in
+# evaluation mode so that their running statistics are frozen as well.
+.evalFrozenBN <- function(model) {
+  for (m in model$modules) {
+    if (is.null(m$running_mean)) next
+    p <- m$parameters
+    if (length(p) > 0L && !any(vapply(p, function(x) x$requires_grad, logical(1L)))) m$eval()
+  }
+  invisible(NULL)
+}
+
+# Internal helper: copy the entries of a state dict that match the given name
+# prefixes into a model, leaving all other parameters and buffers unchanged.
+.loadPartialState <- function(model, state, pfx) {
+  hasPfx  <- function(nms) nms[vapply(nms, function(k) any(startsWith(k, pfx)), logical(1L))]
+  current <- model$state_dict(keepvars = TRUE)
+  want    <- hasPfx(names(current))
+  missing <- setdiff(want, names(state))
+  if (length(missing) > 0L)
+    stop("The saved weights are missing ", length(missing), " encoder entries (e.g., '", missing[1],
+         "'). Was the encoder defined with the same settings?")
+  for (k in want) {
+    if (!identical(as.integer(current[[k]]$shape), as.integer(state[[k]]$shape)))
+      stop("Shape mismatch for '", k, "'. Was the encoder defined with the same settings?")
+  }
+  torch::with_no_grad({
+    for (k in want) current[[k]]$copy_(state[[k]])
+  })
+  invisible(NULL)
+}
+
+# Internal helper: photometric augmentations. The torchvision functions expect
+# values from 0 to 1 and clamp to that range, so data on another scale (e.g.,
+# after normalization) are rescaled to 0 to 1 and then back again.
+.photoAug <- function(image, type, factor, gain = 1) {
+  lo  <- image$min()$item()
+  hi  <- image$max()$item()
+  scl <- isTRUE(lo < 0 || hi > 1)
+  rng <- max(hi - lo, 1e-8)
+  x   <- if (scl) (image - lo) / rng else image
+
+  x <- switch(type,
+    brightness = torchvision::transform_adjust_brightness(x, brightness_factor = factor),
+    # torchvision assumes RGB when calculating contrast
+    contrast   = if (x$size(1) == 3) {
+      torchvision::transform_adjust_contrast(x, contrast_factor = factor)
+    } else {
+      torch::torch_clamp(factor * x + (1 - factor) * x$mean(), 0, 1)
+    },
+    gamma      = torchvision::transform_adjust_gamma(x, gamma = factor, gain = gain),
+    hue        = torchvision::transform_adjust_hue(x, hue_factor = factor),
+    saturation = torchvision::transform_adjust_saturation(x, saturation_factor = factor)
+  )
+
+  if (scl) x * rng + lo else x
+}
+
+# Internal helper: hue and saturation are only defined for RGB data
+.rgbAugOK <- function(bands, probHue, probSaturation) {
+  ok <- length(bands) == 3L
+  if (!ok && (probHue > 0 || probSaturation > 0))
+    warning("Hue and saturation augmentations require three bands (RGB) and will not be applied.")
+  ok
 }

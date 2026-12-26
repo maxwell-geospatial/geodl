@@ -2,7 +2,7 @@
 % Please edit documentation in R/utilities.R
 \name{plotTrainingSchedule}
 \alias{plotTrainingSchedule}
-\title{plotTrainingSchedule}
+\title{Plot learning rate and loss weight schedules}
 \usage{
 plotTrainingSchedule(
   stageLRs,
@@ -38,7 +38,7 @@ end of the run, matching the \code{primary_only_frac} argument passed to
 rate chart. Defaults to \code{"Stage 1"}, \code{"Stage 2"}, ...}
 
 \item{scheduler}{Optional named list specifying an LR scheduler to
-visualise. Must contain at least \code{type} (\code{"cosine_annealing"},
+visualize. Must contain at least \code{type} (\code{"cosine_annealing"},
 \code{"one_cycle"}, or \code{"step"}). See Details for per-type parameters.}
 }
 \value{
@@ -49,13 +49,13 @@ epoch-by-LR values when \code{scheduler} is supplied), and \code{weights}
 supplied).
 }
 \description{
-Visualise per-stage base learning rates, an optional LR scheduler trace,
+Visualize per-stage base learning rates, an optional LR scheduler trace,
 and deep supervision weight decay without running a training loop.
 }
 \details{
 Produces up to three panels depending on inputs. The left panel always shows
 a bar chart of per-stage base learning rates. When \code{scheduler} is
-supplied a centre panel shows the effective learning rate curve over all
+supplied a center panel shows the effective learning rate curve over all
 epochs. When \code{initialWeights} is supplied a right panel shows how each
 deep supervision weight evolves over epochs, replicating the exact decay
 applied by \code{callback_ds_weight_decay}.

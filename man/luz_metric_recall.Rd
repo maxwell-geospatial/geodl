@@ -2,7 +2,7 @@
 % Please edit documentation in R/luzMetrics.R
 \name{luz_metric_recall}
 \alias{luz_metric_recall}
-\title{luz_metric_recall}
+\title{Recall metric for use with luz}
 \usage{
 luz_metric_recall(
   nCls = 3,
@@ -17,7 +17,7 @@ luz_metric_recall(
 )
 }
 \arguments{
-\item{nCls}{Number of classes being differentiated.}
+\item{nCls}{Number of classes being differentiated. Default is 3.}
 
 \item{cropFactorMsk}{Number of rows and columns of cells to not include for mask in assessment to
 minimize edge effects. Default is 0 or no cropping.}
@@ -31,18 +31,20 @@ minimize edge effects. Default is 0 or no cropping.}
 the positive class prediction should be provided. If both the positive and negative
 or background class probability is provided for a binary classification, use
 the "multiclass" mode. Note that this package is designed to treat all predictions as multiclass.
-The "binary" mode is only provided for use outside of the standard geodl workflow.}
+The "binary" mode is only provided for use outside of the standard geodl workflow.
+Default is "multiclass".}
 
-\item{biThresh}{Probability threshold to define postive case prediction. Default is 0.5.}
+\item{biThresh}{Probability threshold to define positive case prediction. Default is 0.5.}
 
 \item{zeroStart}{TRUE or FALSE. If class indices start at 0 as opposed to 1, this should be set to
-TRUE. This is required  to implement one-hot encoding since R starts indexing at 1. Default is TRUE.}
+TRUE. This is required to implement one-hot encoding since R starts indexing at 1. Default is TRUE.}
 
-\item{clsWghts}{Vector of class weightings loss calculatokn. Default is equal weightings.}
+\item{clsWghts}{Vector of class weights used when averaging the class-level metrics.
+Length should be equal to nCls. Default is equal weights.}
 
-\item{usedDS}{TRUE or FALSE. If deep supervision was implemented and masks are produced at varying scales using
-the defineSegDataSetDS() function, this should be set to TRUE. Only the original resolution is used
-to calculate assessment metrics. Default is FALSE.}
+\item{usedDS}{TRUE or FALSE. If the model uses deep supervision and returns a list of predictions at
+multiple spatial resolutions, this should be set to TRUE. Only the prediction at the original resolution
+is used to calculate assessment metrics. Default is FALSE.}
 }
 \value{
 Calculated metric returned as a base-R vector as opposed to tensor.
@@ -56,6 +58,7 @@ loops.
 }
 \examples{
 \donttest{
+if (torch::torch_is_installed()) {
 library(terra)
 library(torch)
 #Generate example data as SpatRasters
@@ -63,7 +66,7 @@ ref <- terra::rast(matrix(sample(c(1, 2, 3), 625, replace=TRUE), nrow=25, ncol=2
 pred1 <- terra::rast(matrix(sample(c(1:150), 625, replace=TRUE), nrow=25, ncol=25))
 pred2 <- terra::rast(matrix(sample(c(1:150), 625, replace=TRUE), nrow=25, ncol=25))
 pred3 <- terra::rast(matrix(sample(c(1:150), 625, replace=TRUE), nrow=25, ncol=25))
-pred <- c(pred2, pred2, pred3)
+pred <- c(pred1, pred2, pred3)
 
 #Convert SpatRaster to array
 ref <- terra::as.array(ref)
@@ -92,5 +95,6 @@ metric<-luz_metric_recall(nCls=3,
 metric<-metric$new()
 metric$update(pred,ref)
 metric$compute()
+}
 }
 }

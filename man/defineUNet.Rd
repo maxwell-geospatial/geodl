@@ -2,7 +2,7 @@
 % Please edit documentation in R/segModels.R
 \name{defineUNet}
 \alias{defineUNet}
-\title{defineUNet}
+\title{Define a UNet model}
 \usage{
 defineUNet(
   inChn = 3,
@@ -115,7 +115,7 @@ and decoder stages d1, d2, d3, d4 (in that order). When provided, call
 groups with per-stage learning rates. Default is NULL (single learning rate).}
 }
 \value{
-Unet model instance as torch nn_module
+UNet model instance as torch nn_module.
 }
 \description{
 Define a UNet architecture for geospatial semantic segmentation.
@@ -130,17 +130,17 @@ Each encoder block, each decoder block, and the bottleneck can independently
 use one of several block implementations via \code{encBlocks}, \code{decBlocks},
 and \code{btnBlock}:
 \itemize{
-\item \code{"double"} — the standard double 3x3 convolution block (default
+\item \code{"double"} - the standard double 3x3 convolution block (default
 everywhere). Becomes a residual double convolution block when
 \code{useRes = TRUE}.
-\item \code{"dws"} — a double convolution block whose second 3x3 convolution
+\item \code{"dws"} - a double convolution block whose second 3x3 convolution
 is replaced with a depthwise separable convolution (\code{dwsDoubleConv}).
 Becomes a residual variant (\code{dwsDoubleConvR}) when \code{useRes = TRUE}.
-\item \code{"convnext"} — a ConvNeXt-style block (depthwise 7x7, LayerNorm,
+\item \code{"convnext"} - a ConvNeXt-style block (depthwise 7x7, LayerNorm,
 1x1 inverted-bottleneck expansion, GELU, 1x1 projection, residual;
 \code{doubleConvBlkCNX}). Always residual and always GELU, so
 \code{useRes} and \code{actFunc} do not affect these blocks.
-\item \code{"aspp"} — (\code{btnBlock} only) a modified atrous spatial
+\item \code{"aspp"} - (\code{btnBlock} only) a modified atrous spatial
 pyramid pooling module for multi-scale context.
 }
 
@@ -154,4 +154,12 @@ residual connections within the "double" blocks and ASPP bottleneck
 generated at each stage in the decoder (\code{useDS}). Because CBAM already
 performs both channel and spatial recalibration, setting \code{useCBAM = TRUE}
 forces \code{useSE} and \code{useAttn} to FALSE.
+
+The model instance has the following methods:
+\itemize{
+\item \code{load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)} loads a saved state dictionary (e.g.,
+a file written by \code{\link{callback_save_model_state_dict}}) into the full model or only the encoder.
+\item \code{freeze_encoder(freeze = TRUE)} freezes or unfreezes the encoder.
+\item \code{get_param_groups(stageLRs)} returns optimizer parameter groups with a learning rate for each stage.
+}
 }

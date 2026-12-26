@@ -2,7 +2,7 @@
 % Please edit documentation in R/makeLSPs.R
 \name{makeAspect}
 \alias{makeAspect}
-\title{makeAspect}
+\title{Calculate topographic aspect or a related metric using torch}
 \usage{
 makeAspect(
   dtm,
@@ -11,46 +11,83 @@ makeAspect(
   mode = "aspect",
   writeRaster = FALSE,
   outName,
-  device = "cpu"
+  device = "cpu",
+  blockRows = NULL
 )
 }
 \arguments{
 \item{dtm}{Input SpatRaster object representing bare earth surface elevations.}
 
-\item{cellSize}{Resolution of raster grid. Default is 1 m.}
+\item{cellSize}{Cell size of the DTM in map units. This is not read from the raster, so it must be
+set to match the input data. Elevations should be in the same units. Default is 1.}
 
-\item{flatThreshold}{Maximum slope to be re-coded to flat and assigned an aspect value of -1.
-Default is 1-degree.}
+\item{flatThreshold}{Slope, in degrees, at or below which a cell is treated as flat. Default is 1.}
 
 \item{mode}{"aspect", "northness", "eastness", "trasp", or "sei". Default is "aspect".}
 
-\item{writeRaster}{TRUE or FALSE. Save output to disk. Default is TRUE.}
+\item{writeRaster}{TRUE or FALSE. Save output to disk. Default is FALSE.}
 
-\item{outName}{Name of output raster with full file path and extension.}
+\item{outName}{Name of output raster with full file path and extension. Only required if writeRaster = TRUE.}
 
 \item{device}{"cpu" or "cuda". Use "cuda" for GPU computation. Without using the GPU,
-implementation will not be significantly faster than using non-tensor-based computation.
-Defaults is "cpu".}
+the implementation will not be significantly faster than using non-tensor-based computation.
+Default is "cpu".}
+
+\item{blockRows}{Number of rows to process at a time. Larger rasters are processed in strips
+to limit memory use. This does not impact the results. Smaller values use less memory but are slower.
+Default is NULL, or selected automatically (around 1 million cells per strip).}
+}
+\value{
+Single-band SpatRaster object. If writeRaster = TRUE, the raster is also written to disk.
 }
 \description{
-Calculate aspect or slope orientation  or a related metric from a digital terrain model (DTM) using torch
+Calculate topographic aspect, or slope orientation, or a related metric from a digital terrain model (DTM)
+using torch. Processing on the GPU can be much faster than using base R and non-tensor-based calculations.
 }
 \details{
-Calculate topographic aspect or slope orientation or a related metric using torch
-in degree units. Processing on the GPU can be much faster than using base R and non-tensor-based calculations.
-"aspect" = topographic aspect in degree units where flat slopes are coded to -1; "northness" = cosine of aspect
-in radians; "eastness" = sine of aspect in radians; "trasp" = topographic radiation aspect index; "sei" = site exposure
-index.
+The rates of change in elevation toward the east (\eqn{p}{p}) and north (\eqn{q}{q}) are estimated from
+the 3x3 window around each cell using the method of Horn (1981). Where the elevations in the window are
+\deqn{\begin{array}{ccc} z_1 & z_2 & z_3 \\ z_4 & z_5 & z_6 \\ z_7 & z_8 & z_9 \end{array}}{z1 z2 z3 / z4 z5 z6 / z7 z8 z9 (rows from north to south)}
+with north at the top, and \eqn{c}{c} is the cell size:
+\deqn{p = \frac{\partial z}{\partial x} = \frac{(z_3 + 2z_6 + z_9) - (z_1 + 2z_4 + z_7)}{8c}}{p = dz/dx = ((z3 + 2*z6 + z9) - (z1 + 2*z4 + z7)) / (8*c)}
+\deqn{q = \frac{\partial z}{\partial y} = \frac{(z_1 + 2z_2 + z_3) - (z_7 + 2z_8 + z_9)}{8c}}{q = dz/dy = ((z1 + 2*z2 + z3) - (z7 + 2*z8 + z9)) / (8*c)}
+
+Aspect is the compass direction that the slope faces (i.e., the downslope direction) in degrees clockwise
+from north, where atan2(y, x) is the two-argument arctangent:
+\deqn{\mathrm{aspect} = \frac{180}{\pi} \mathrm{atan2}(-p, -q)}{aspect = (180/pi) * atan2(-p, -q)}
+360 is added to values of 0 or lower, so results are larger than 0 and no larger than 360, and slopes that face
+directly north have a value of 360.
+
+The output depends on the mode argument. Where \eqn{A}{A} is aspect in degrees and \eqn{S}{S} is slope in
+degrees (see \code{\link{makeSlope}}):
+\describe{
+\item{"aspect"}{Topographic aspect in degrees, \eqn{A}{A}. Flat cells are coded to -1.}
+\item{"northness"}{Cosine of aspect. Ranges from -1 (south) to 1 (north). Flat cells are coded to 0.
+\deqn{\mathrm{northness} = \cos\left(\frac{\pi}{180} A\right)}{northness = cos((pi/180) * A)}}
+\item{"eastness"}{Sine of aspect. Ranges from -1 (west) to 1 (east). Flat cells are coded to 0.
+\deqn{\mathrm{eastness} = \sin\left(\frac{\pi}{180} A\right)}{eastness = sin((pi/180) * A)}}
+\item{"trasp"}{Topographic radiation aspect index. Ranges from 0 (north-northeast) to 1 (south-southwest).
+Flat cells are coded to 0.5.
+\deqn{\mathrm{trasp} = \frac{1 - \cos\left(\frac{\pi}{180}(A - 30)\right)}{2}}{trasp = (1 - cos((pi/180) * (A - 30))) / 2}}
+\item{"sei"}{Site exposure index. Ranges from -S (north) to S (south). Flat cells are coded to 0.
+\deqn{\mathrm{sei} = S \cos\left(\frac{\pi}{180}(A - 180)\right)}{sei = S * cos((pi/180) * (A - 180))}}
+}
+
+Cells along the edge of the raster are calculated by repeating the outermost rows and columns.
 }
 \examples{
 \dontrun{
 pth <- "OUTPUT PATH"
-dtm <- rast(paste0(pth, "dtm.tif"))
-aspR <- makeAspect(dtm, cellSize=1,
-flatThreshold=1,
-mode= "aspect",
-writeRaster=TRUE,
-outName=paste0(pth, "asp.tif"),
-device="cuda")
+dtm <- terra::rast(paste0(pth, "dtm.tif"))
+aspR <- makeAspect(dtm,
+                   cellSize=1,
+                   flatThreshold=1,
+                   mode="aspect",
+                   writeRaster=TRUE,
+                   outName=paste0(pth, "asp.tif"),
+                   device="cuda")
 }
+}
+\references{
+Horn, B.K.P., 1981. Hill shading and the reflectance map. Proceedings of the IEEE, 69(1), pp.14-47.
 }

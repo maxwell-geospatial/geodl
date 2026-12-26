@@ -2,7 +2,7 @@
 % Please edit documentation in R/utilities.R
 \name{callback_per_stage_optimizer}
 \alias{callback_per_stage_optimizer}
-\title{callback_per_stage_optimizer}
+\title{Use per-stage learning rates}
 \usage{
 callback_per_stage_optimizer(optimizer_fn = torch::optim_adamw, ...)
 }
@@ -26,10 +26,11 @@ model at the start of \code{fit()} and replaces the default flat-parameter
 optimizer with one built from the per-stage parameter groups. This allows
 different learning rates to be assigned to different stages of the network
 when using models that support \code{stageLRs} (e.g. \code{defineUNet},
-\code{defineMobileUNet}, \code{defineUNet3p}, \code{defineEfficientUNetB2}).
+\code{defineMobileUNet}, \code{defineResNetUNet}, \code{defineUNet3p}, and
+\code{defineEfficientUNetB2}).
 
 This callback must be placed \strong{before} any learning rate scheduler
-callback in the \code{callbacks} list so that the scheduler is initialised
+callback in the \code{callbacks} list so that the scheduler is initialized
 against the per-stage optimizer rather than the original flat one.
 
 When using \code{torch::lr_one_cycle} alongside this callback, pass

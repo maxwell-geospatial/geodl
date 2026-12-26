@@ -2,7 +2,7 @@
 % Please edit documentation in R/unifiedFocalLoss.R
 \name{defineUnifiedFocalLoss}
 \alias{defineUnifiedFocalLoss}
-\title{defineUnifiedFocalLoss}
+\title{Define a unified focal loss}
 \usage{
 defineUnifiedFocalLoss(
   nCls = 3,
@@ -29,7 +29,7 @@ defineUnifiedFocalLoss(
 )
 }
 \arguments{
-\item{nCls}{Number of classes being differentiated.}
+\item{nCls}{Number of classes being differentiated. Default is 3.}
 
 \item{cropFactorMsk}{Number of rows and columns of cells to not include for mask in assessment to
 minimize edge effects. Default is 0 or no cropping.}
@@ -45,8 +45,8 @@ weight on the region-based loss.}
 
 \item{gamma}{Parameter that controls weighting applied to difficult-to-predict pixels (for
 distribution-based losses) or difficult-to-predict classes (for region-based losses). Smaller values increase the
-weight applied to difficult samples or classes. Default is 1, or no focal weighting is applied. Value must be
-less than or equal to 1 and larger than 0.}
+weight applied to difficult samples or classes. A value of 1 equates to no focal weighting. Value must be
+less than or equal to 1 and larger than 0. Default is 0.5.}
 
 \item{delta}{Parameter that controls the relative weightings of false positive and false negative errors for
 each class. Different weightings can be provided for each class. The default is 0.6, which results in prioritizing
@@ -56,7 +56,7 @@ false negative errors relative to false positive errors.}
 Recommend using the default.}
 
 \item{zeroStart}{TRUE or FALSE. If class indices start at 0 as opposed to 1, this should be set to
-TRUE. This is required  to implement one-hot encoding since R starts indexing at 1. Default is TRUE.}
+TRUE. This is required to implement one-hot encoding since R starts indexing at 1. Default is TRUE.}
 
 \item{clsWghtsDist}{Vector of class weights for use in calculating a weighted version of the CE loss.
 Default is for all classes to be equally weighted.}
@@ -68,12 +68,13 @@ region-based loss. Default is for all classes to be equally weighted.}
 loss. Default is FALSE.}
 
 \item{useEdgeDist}{TRUE or FALSE. Whether to apply distance-to-class-boundary weights during loss
-computation. When TRUE a \code{dist} tensor must be supplied to \code{forward}. Default is FALSE.}
+computation. When TRUE a \code{dist} tensor must be supplied to \code{forward} or, when training
+with luz, provided using \code{\link{callback_edge_dist}}. Default is FALSE.}
 
 \item{prioritizeEdge}{TRUE or FALSE. When \code{useEdgeDist = TRUE}, controls which pixels receive
 the higher weight. If TRUE (default), pixels near class boundaries (small distance) receive
 \code{maxWght} and pixels far from boundaries receive \code{minWght}. If FALSE, the weighting is
-reversed so that non-edge pixels are emphasised.}
+reversed so that non-edge pixels are emphasized.}
 
 \item{edgeMode}{Character string specifying how the distance is converted to a per-pixel weight.
 One of \code{"threshold"}, \code{"linear"}, or \code{"gaussian"}. Default is \code{"threshold"}.
@@ -106,9 +107,10 @@ then combined as a weighted average using \code{clsWghtsDist}. The per-class app
 mirrors the macro-averaging philosophy already used by the region-based loss and can
 give better gradient signal to under-represented classes under severe class imbalance.
 Note that if a class has no pixels in a given batch its contribution is effectively
-zero for that step, consistent with the behaviour of the region-based loss.}
+zero for that step, consistent with the behavior of the region-based loss.}
 
-\item{device}{Define device being used for computation. Define using torch_device().}
+\item{device}{Device being used for computation. Can be a string or be defined using torch::torch_device().
+Default is "cuda". Use "cpu" if a CUDA-enabled GPU is not available.}
 }
 \value{
 Loss metric for use in training process.
@@ -165,6 +167,9 @@ When \code{useEdgeDist = TRUE} a distance-to-class-boundary tensor must be passe
 argument to \code{forward(pred, target, dist)}. The tensor should have shape (N, 1, H, W) and
 contain the per-pixel distances produced by \code{makeBoundaryDistance}, stacked into a batch.
 Pixels at a class boundary have distance 0; distance increases away from boundaries.
+luz only passes the predictions and target to the loss, so \code{callback_edge_dist} must be
+included in the list of callbacks when training with luz. An error is raised if no distances
+are available.
 
 Three edge-weighting modes are available via \code{edgeMode}:
 \itemize{
@@ -176,7 +181,7 @@ and the outside weight is \code{minWght}; the relationship is reversed when
 \code{minWght} at \code{distThreshold} (when \code{prioritizeEdge = TRUE}), or from
 \code{minWght} to \code{maxWght} (when \code{prioritizeEdge = FALSE}). Beyond
 \code{distThreshold} the weight is clamped to the far-end value.
-\item \code{"gaussian"}: weight follows a Gaussian curve centred at distance 0. The curve
+\item \code{"gaussian"}: weight follows a Gaussian curve centered at distance 0. The curve
 uses sigma = distThreshold / 3 so that the weight is approximately \code{minWght}
 at \code{distThreshold} and falls to exactly \code{minWght} beyond it.
 Direction is controlled by \code{prioritizeEdge} as above.

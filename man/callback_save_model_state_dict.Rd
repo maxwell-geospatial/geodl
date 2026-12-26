@@ -2,14 +2,15 @@
 % Please edit documentation in R/utilities.R
 \name{callback_save_model_state_dict}
 \alias{callback_save_model_state_dict}
-\title{callback_save_model_state_dict}
+\title{Save the model state dictionary after each epoch}
 \usage{
 callback_save_model_state_dict(save_dir = ".", prefix = "model_epoch")
 }
 \arguments{
-\item{save_dir}{path and directory to save state dictionary files}
+\item{save_dir}{Path to the directory in which to save state dictionary files. Default is ".", or the
+current working directory.}
 
-\item{prefix}{prefix for file name. Default is "model_epoch". The suffix
+\item{prefix}{Prefix for file name. Default is "model_epoch". The suffix
 is the epoch number.}
 }
 \value{

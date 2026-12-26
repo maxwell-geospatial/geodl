@@ -1,10 +1,9 @@
-#' viewChips
+#' View image chips and masks
 #'
 #' Plot a grid of image and/or mask chips
 #'
 #' This function generates a plot of image chips and/or image masks. It serves
-#' as a means to visualize chips generated with the makeChips() or makeChipsMultiClass()
-#' function. It can be used as a check to make sure chips were generated as expected.
+#' as a means to visualize chips generated with the makeChips() function. It can be used as a check to make sure chips were generated as expected.
 #'
 #' @param chpDF Data frame of chip paths created with the makeChipsDF() function.
 #' @param folder Full path or path relative to the working directory to the
@@ -19,10 +18,10 @@
 #' choose to only show chips that contained some pixels mapped to the positive class.
 #' The default is FALSE. This should be left to the default or set to FALSE if chips
 #' were generated using a method other than "Divided".
-#' @param cCnt Number of columns in the grid. Row X Column count must sum to the number
-#' of samples being displayed (nSamps). Default is 4.
-#' @param rCnt Number of rows in the grid. Row X Column count must sum to the number
-#' of samples being displayed (nSamps). Default is 4.
+#' @param cCnt Number of columns in the grid. cCnt multiplied by rCnt should equal the number
+#' of samples being displayed (nSamps). If it is smaller, the extra samples are not shown and a
+#' warning is provided. Default is 4.
+#' @param rCnt Number of rows in the grid. See cCnt. Default is 4.
 #' @param r Band number to map to the red channel. Default is 1 or the first channel.
 #' For gray scale or single-band images, assign the same index to all three bands.
 #' @param g Band number to map to the green channel. Default is 2 or the second channel.
@@ -30,9 +29,9 @@
 #' @param b Band number to map to the blue channel. Default is 3 or the third channel.
 #' For gray scale or single-band images, assign the same index to all three bands.
 #' @param rescale TRUE or FALSE. Whether or not to rescale image data. Default is FALSE or no rescaling.
-#' @param rescaleVal If rescale is TRUE, value used to rescale data. For example, 255 could
-#' be used to rescale the chips from 0 to 1 to 0 to 255.
-#' @param cCodes class indices as a vector of integer values equal in length to the number of
+#' @param rescaleVal If rescale is TRUE, value that the data are divided by. For example, 255 could
+#' be used to rescale the chips from a range of 0 to 255 to a range of 0 to 1. Default is 1.
+#' @param cCodes Class indices as a vector of integer values equal in length to the number of
 #' classes.
 #' @param cNames Vector of class names. Class names must be provided.
 #' @param cColors Vector of colors (named colors, hex codes, or rgb()).
@@ -42,7 +41,7 @@
 #' reproducible (i.e., obtain the same samples). If FALSE, seed is ignored. Default is FALSE.
 #' @param seed Random seed value. Default is 42. This is ignored if useSeed is FALSE.
 #' @return Plot of image chip grid (if mode = "image"); plot of mask chip grid
-#' (if mode ="mask"); plot of image and mask chip grids (if model = "both").
+#' (if mode = "mask"); plot of image and mask chip grids (if mode = "both").
 #' @examples
 #' \dontrun{
 #' viewChips(chpDF=chpDF,
@@ -63,7 +62,7 @@
 #'                    "Woodland",
 #'                    "Water",
 #'                    "Road"),
-#'           cColor=c("gray",
+#'           cColors=c("gray",
 #'                    "darksalmon",
 #'                     "forestgreen",
 #'                     "lightblue",
@@ -102,6 +101,10 @@ viewChips <- function(chpDF,
       set.seed(seed)
   }
 
+  if(nSamps > cCnt*rCnt){
+    warning("nSamps is larger than the grid (cCnt x rCnt). Only ", cCnt*rCnt, " chips will be shown.")
+  }
+  nSamps <- min(nSamps, cCnt*rCnt, nrow(chpDF))
   subset1 <- chpDF |> dplyr::sample_n(nSamps, replace=FALSE)
 
   testImg <- terra::rast(paste0(folder, subset1[1, "chpPth"]))
@@ -114,18 +117,18 @@ viewChips <- function(chpDF,
                         nrows=rCnt*w,
                         nlyrs=l,
                         extent=c(xmin=1, xmax=cCnt*w, ymin=1, ymax=rCnt*h))
-  blankR[] <- 1
+  blankR[] <- NA
 
   rSeq <- seq(1, terra::nrow(blankR), w)
   cSeq <- seq(1, terra::ncol(blankR), h)
 
   theGrid <- expand.grid(rSeq, cSeq)
   names(theGrid) <- c("rI", "cI")
-  subset1 <- dplyr::bind_cols(subset1, theGrid)
+  subset1 <- dplyr::bind_cols(subset1, theGrid[seq_len(nSamps), ])
 
   if(mode == "both"){
     blankM <- terra::subset(blankR, 1)
-    blankM[] <- 0
+    blankM[] <- NA
     for(i in 1:nrow(subset1)){
       img1 <- terra::rast(paste0(folder, subset1[i, "chpPth"]))
       msk1 <- terra::rast(paste0(folder, subset1[i, "mskPth"]))
@@ -141,6 +144,8 @@ viewChips <- function(chpDF,
     used    <- terra::unique(blankM) |> as.vector() |> unlist()
     catData <- catData |> dplyr::filter(cCodes %in% used)
 
+    oldpar <- graphics::par(no.readonly = TRUE)
+    on.exit(graphics::par(oldpar))
     layout(matrix(1:2, nrow=2), heights=c(1, 1))
     par(mar=c(1, 1, 1, 1))
 
@@ -164,7 +169,7 @@ viewChips <- function(chpDF,
 
   }else{
     blankM <- terra::subset(blankR, 1)
-    blankM[] <- 0
+    blankM[] <- NA
     for(i in 1:nrow(subset1)){
       msk1 <- terra::rast(paste0(folder, subset1[i, "mskPth"]))
       currentR <- subset1[i, "rI"]

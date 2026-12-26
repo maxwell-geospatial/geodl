@@ -2,7 +2,7 @@
 % Please edit documentation in R/describeChips.R
 \name{describeChips}
 \alias{describeChips}
-\title{describeChips}
+\title{Summarize image chips and masks}
 \usage{
 describeChips(
   folder,
@@ -25,8 +25,7 @@ The utilities in this package generate files in ".tif" format, so this is the de
 This option is provided if chips are generated using another method.}
 
 \item{mode}{Either "All", "Positive", or "Divided". This should match the settings
-used in the makeChips() function or be set to "All" if makeChipsMultiClass() is
-used. Default is "All".}
+used in the makeChips() function. Default is "All".}
 
 \item{subSample}{TRUE or FALSE. Whether or not to subsample the image chips to
 calculate the summary metrics. We recommend using a subset if a large set of
@@ -46,22 +45,22 @@ a subsample of pixels from each image chip as opposed to all pixels. If a large
 number of chips are available and/or each chip is large, we suggest setting this
 argument to TRUE to reduce the computational load. The default is TRUE.}
 
-\item{sampsPerChip}{If subSamplePix is TRUE, this parameters specifies the
+\item{sampsPerChip}{If subSamplePix is TRUE, this parameter specifies the
 number of random pixels to sample per chip. The default is 100. If
 subSamplePix is set to FALSE, this parameter is ignored.}
 }
 \value{
 List object containing the summary metrics for each band in the
-$ImageStats object and the count of pixels by class in the $maskStats object.
+$ImageStats object and the count of pixels by class in the $mskStats object.
 }
 \description{
-Generate data frame of band summary statistics and class pixel counts
+Generate band summary statistics and class pixel counts
 }
 \details{
 This function generates a set of summary metrics from image chips and
 associated masks stored in a directory. For each band, the minimum, median, mean,
 maximum, and standard deviation are returned (along with some other metrics). For
-mask data, the count of pixels in each class are returned. These summarizations
+mask data, the count of pixels in each class is returned. These summaries
 can be useful for data normalization and determining class weightings in loss
 calculations.
 }

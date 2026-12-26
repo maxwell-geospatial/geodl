@@ -2,7 +2,7 @@
 % Please edit documentation in R/defineSegDataSet.R
 \name{defineSegDataSet}
 \alias{defineSegDataSet}
-\title{defineSegDataSet}
+\title{Define a dataset using chips saved to disk}
 \usage{
 defineSegDataSet(
   chpDF,
@@ -52,10 +52,10 @@ rescaling.}
 obtain a 0 to 1 scale. Default is 1 or no rescaling.}
 
 \item{mskAdd}{Value to add to mask class numeric codes. For example, if class indices
-start are 0, 1 can be added so that indices start at 1. Default is 0 (return
+start at 0, 1 can be added so that indices start at 1. Default is 0 (return
 original class codes). Note that several other functions in this package have a zeroStart
-parameter. If class codes start at 0, this argument should be set to TRUE. If they start at 1,
-this argument should be set to FALSE. The importance of this arises from the use of one-hot
+parameter. In those functions, zeroStart should be set to TRUE if the class codes returned by the
+dataset start at 0 or FALSE if they start at 1. The importance of this arises from the use of one-hot
 encoding internally, which requires that class indices start at 1.}
 
 \item{bands}{Vector of bands to include. The default is to only include the
@@ -69,10 +69,10 @@ Normalization is applied before any rescaling within the function.}
 as the number of bands. Normalization is applied before any rescaling.}
 
 \item{doAugs}{TRUE or FALSE. Whether or not to apply data augmentations to combat
-overfitting. If FALSE, all augmentations parameters are ignored. Data augmentations
+overfitting. If FALSE, all augmentation parameters are ignored. Data augmentations
 are generally only applied to the training set. Default is FALSE.}
 
-\item{maxAugs}{0 to 7. Maximum number of random augmentations to apply. Default is 0
+\item{maxAugs}{0 to 8. Maximum number of random augmentations to apply. Default is 0
 or no augmentations. Must be changed if augmentations are desired.}
 
 \item{probVFlip}{0 to 1. Probability of applying vertical flips. Default is 0
@@ -103,18 +103,18 @@ This is only applicable to RGB data.}
 
 \item{brightFactor}{Vector of smallest and largest brightness adjustment factors.
 Random value will be selected between these extremes. The default is 0.8 to 1.2.
-Can be any non negative number. For example, 0 gives a black image, 1 gives the original
+Can be any non-negative number. For example, 0 gives a black image, 1 gives the original
 image, and 2 increases the brightness by a factor of 2.}
 
 \item{contrastFactor}{Vector of smallest and largest contrast adjustment factors.
 Random value will be selected between these extremes. The default is 0.8 to 1.2.
-Can be any non negative number. For example, 0 gives a solid gray image, 1 gives the original
+Can be any non-negative number. For example, 0 gives a solid gray image, 1 gives the original
 image, and 2 increases the contrast by a factor of 2.}
 
 \item{gammaFactor}{Vector of smallest and largest gamma values and gain value
 for a total of 3 values. Random value will be selected between these extremes.
 The default gamma value range is 0.8 to 1.2 and the default gain is 1. The gain
-is not randomly altered, only the gamma. Non negative real number. A gamma larger
+is not randomly altered, only the gamma. Non-negative real number. A gamma larger
 than 1 makes the shadows darker while a gamma smaller than 1 makes dark regions
 lighter.}
 
@@ -145,15 +145,15 @@ Instantiate a subclass of torch::dataset() for geospatial semantic segmentation
 }
 \details{
 This function instantiates a subclass of torch::dataset() that loads
-data generated using the makeChips() or makeChipsMultiClass() function. Can also
+data generated using the makeChips() function. Can also
 define random augmentations to combat overfitting. Note that horizontal and vertical
 flips will affect the alignment of the image and associated mask chips. As a result,
 the same augmentation will be applied to both the image and the mask. Changes in
 brightness, contrast, gamma, hue, and saturation will not be applied to the masks
 since alignment is not impacted by these transformations. Predictor variables are
-generated with three dimensions (channel/variable, width, height) regardless of
-the number of channels/variables. Masks are generated as three dimensional tensors
-(class index, width, height).
+generated with three dimensions (channel/variable, height, width) regardless of
+the number of channels/variables. Masks are generated as three-dimensional tensors
+with a single channel of class indices (1, height, width).
 
 When \code{useEdgeDist = TRUE} the dataset expects \code{chpDF} to contain a
 \code{distPth} column (produced by \code{makeChipsDF} with \code{useEdgeDist = TRUE}).
@@ -162,7 +162,8 @@ Spatial augmentations (flips, rotation) are applied consistently across the imag
 mask, and distance grid. Photometric augmentations (brightness, contrast, gamma,
 hue, saturation) are applied to the image only and do not affect the distance grid.
 When \code{useEdgeDist = TRUE} the returned list contains a third element named
-\code{dist}; this should be passed as the third argument to the loss function.
+\code{dist}. When training with luz, use \code{\link{callback_edge_dist}} to provide this element
+to the loss. In a custom training loop, pass it as the third argument to the loss function.
 }
 \examples{
 \dontrun{

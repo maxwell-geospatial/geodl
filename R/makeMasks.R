@@ -1,4 +1,4 @@
-#' makeMasks
+#' Make a raster mask from vector data
 #'
 #' Make raster mask from input vector data
 #'
@@ -16,14 +16,14 @@
 #' @param features File name and full path or path relative to working directory
 #' for vector mask or label data. A field should be provided that differentiates
 #' classes using unique numeric codes. If the input features
-#' use a different coordinate reference system then the input image, the features
+#' use a different coordinate reference system than the input image, the features
 #' will be reprojected to match the image. Vector data are converted to a
 #' SpatVector object internally.
 #' @param crop TRUE or FALSE. Whether or not to crop the input image data relative
 #' to a defined vector extent. The default is FALSE.
 #' @param extent File name and full path or path relative to working directory for
-#' vector extent data. If the extent uses a different coordinate reference system
-#' then the input image, the features will be reprojected to match the image.
+#' vector extent data. Only required if crop = TRUE. If the extent uses a different coordinate reference system
+#' than the input image, the extent will be reprojected to match the image.
 #' Vector data are converted to a SpatVector object internally.
 #' @param field The name of the field in the feature vector data that differentiates
 #' classes using a unique numeric code with an integer data type. Field name should
@@ -37,13 +37,13 @@
 #' relative to working directory for image. This output will only be generated if
 #' the mode is set to "Both".
 #' @param outMask Mask output name in TIFF format (".tif") with full path or path
-#' relative to working directory for image. Output will be a single-band raster
+#' relative to working directory for mask. Output will be a single-band raster
 #' grid of class numeric codes.
 #' @param mode Either "Both" or "Mask". If "Both", a copy of the image will be made
 #' along with the generated raster mask. If "Mask", only the mask is produced. If
 #' you are experiencing issues with alignment between the image and associated mask,
 #' setting the mode to "Both" can alleviate this issue. However, this will result in
-#' more data being written to disk.
+#' more data being written to disk. Default is "Both".
 #' @return Single-band raster mask written to disk in TIFF format and, optionally,
 #' a copy of the image written to disk. Cropping may be applied as specified.
 #' No R objects are returned.

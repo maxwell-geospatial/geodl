@@ -11,7 +11,7 @@ gaussPyramids <- torch::nn_module(
                                    4, 16, 24, 16, 4,
                                    6, 24, 36, 24, 6,
                                    4, 16, 24, 16, 4,
-                                   1, 4, 6, 4, 1), device="cuda")$view(c(5, 5))$float() / 256
+                                   1, 4, 6, 4, 1))$view(c(5, 5))$float() / 256
 
     gaussKernel <- torch::torch_stack(lapply(1:1, function(i) {
       torch::torch_stack(lapply(1:1, function(j) gauss), dim = 1)
@@ -24,11 +24,13 @@ gaussPyramids <- torch::nn_module(
     gridCol <- matrix(rep(c(oneColO, oneColE), spatDims / 2), nrow = spatDims, ncol = spatDims, byrow = TRUE)
     maskGrid <- gridCol * gridRow
 
-    self$maskGridT <- torch::torch_tensor(maskGrid, dtype = torch::torch_float32(), requires_grad = FALSE, device = "cuda")
+    # Buffers move with the model between devices. Non-persistent so that they
+    # are not added to the state dict.
+    self$register_buffer("maskGridT",
+                         torch::torch_tensor(maskGrid, dtype = torch::torch_float32()),
+                         persistent = FALSE)
 
-    # Register the custom kernel as a buffer so it won't be updated during training
-    self$gauss_kernel <- gaussKernel
-    self$gauss_kernel$requires_grad_(FALSE)
+    self$register_buffer("gauss_kernel", gaussKernel, persistent = FALSE)
   },
 
   # Define the forward pass
@@ -206,8 +208,8 @@ lspModule <- torch::nn_module(
 
     # 1. Slope calculation
 
-    dx <- torch::nnf_conv2d(inDTM, self$kx_slope, padding = 1)
-    dy <- torch::nnf_conv2d(inDTM, self$ky_slope, padding = 1)
+    dx <- .padConv(inDTM, self$kx_slope, 1)
+    dy <- .padConv(inDTM, self$ky_slope, 1)
     dx <- dx/(8*self$cellSize)
     dy <- dy/(8*self$cellSize)
     gradMag <- torch::torch_sqrt((dx*dx)+(dy*dy))
@@ -243,8 +245,7 @@ lspModule <- torch::nn_module(
 
     # 3. Local TPI
 
-    neighborhood_sum <- torch::nnf_conv2d(inDTM, self$annulus_kernel,
-                                          padding = self$outerRadius)
+    neighborhood_sum <- .padConv(inDTM, self$annulus_kernel, self$outerRadius)
     neighborhood_mean <- neighborhood_sum$div(self$annulus_area)
     tpiL <- inDTM - neighborhood_mean
     tpiL <- torch::torch_clamp(tpiL, -10, 10)
@@ -254,7 +255,7 @@ lspModule <- torch::nn_module(
     # 4. Hillslope TPI (conditional)
 
     if (self$doTPIHS) {
-      hs_sum <- torch::nnf_conv2d(inDTM, self$hs_kernel, padding = self$hsRadius)
+      hs_sum <- .padConv(inDTM, self$hs_kernel, self$hsRadius)
       hs_mean <- hs_sum$div(self$hs_area)
       tpiHS <- inDTM - hs_mean
       tpiHS <- torch::torch_clamp(tpiHS, -10, 10)
@@ -264,28 +265,28 @@ lspModule <- torch::nn_module(
 
     # 5. Curvatures
 
-    sum_elev <- torch::nnf_conv2d(inDTM, self$smth_kernel, padding = self$smoothRadius)
+    sum_elev <- .padConv(inDTM, self$smth_kernel, self$smoothRadius)
     mean_elev <- sum_elev$div(self$smth_area)
 
-    p <- torch::nnf_conv2d(mean_elev, self$kx_curv,  padding = 1)
-    q <- torch::nnf_conv2d(mean_elev, self$ky_curv,  padding = 1)
-    r_ <- torch::nnf_conv2d(mean_elev, self$kxx_curv, padding = 1)
-    t_ <- torch::nnf_conv2d(mean_elev, self$kyy_curv, padding = 1)
-    s_ <- torch::nnf_conv2d(mean_elev, self$kxy_curv, padding = 1)
+    p <- .padConv(mean_elev, self$kx_curv, 1)
+    q <- .padConv(mean_elev, self$ky_curv, 1)
+    r_ <- .padConv(mean_elev, self$kxx_curv, 1)
+    t_ <- .padConv(mean_elev, self$kyy_curv, 1)
+    s_ <- .padConv(mean_elev, self$kxy_curv, 1)
 
     # Remove the singleton channel dimension (dimension 2) while keeping the batch dimension.
-    p_ <- p$squeeze(2)
-    q_ <- q$squeeze(2)
-    r_ <- r_$squeeze(2)
-    s_ <- s_$squeeze(2)
-    t_ <- t_$squeeze(2)
+    p_ <- p$squeeze(2) / self$cellSize
+    q_ <- q$squeeze(2) / self$cellSize
+    r_ <- r_$squeeze(2) / self$cellSize^2
+    s_ <- s_$squeeze(2) / self$cellSize^2
+    t_ <- t_$squeeze(2) / self$cellSize^2
 
     slope_sq <- p_$pow(2) + q_$pow(2)
 
     crvPln <- (q_$pow(2) * r_ - 2.0 * p_ * q_ * s_ + p_$pow(2) * t_) /
       (slope_sq$pow(1.5) + 1e-12)
     crvPro <- (p_$pow(2) * r_ + 2.0 * p_ * q_ * s_ + q_$pow(2) * t_) /
-      (slope_sq$pow(1.5) + 1e-12)
+      (slope_sq * (1.0 + slope_sq)$pow(1.5) + 1e-12)
 
     crvPln <- torch::torch_clamp(crvPln, -0.1, 0.1)
     crvPln <- (crvPln + 0.1) / 0.2
@@ -317,22 +318,35 @@ lspModule <- torch::nn_module(
   }
 )
 
-#' defineTerrainSeg
+#' Define a terrain segmentation model
 #'
 #' CNN-based semantic segmentation wrapper that generates LSPs from a DTM and
 #' passes them to a user-supplied trainable segmentation model.
 #'
 #' Define a CNN-based semantic segmentation model for landform extraction or
 #' classification. The module generates land surface parameters (LSPs) from the
-#' input DTM, crops the LSP tensor to remove edge artefacts, and then passes the
+#' input DTM, crops the LSP tensor to remove edge artifacts, and then passes the
 #' result to an externally instantiated trainable segmentation model. The model
 #' assumes a single-band DTM of elevation measurements as input.
 #'
-#' When \code{doGP = FALSE} the LSP module produces 6 channels; when
-#' \code{doGP = TRUE} it produces 31 channels. The segmentation model supplied
-#' via \code{segMod} must be instantiated with a matching \code{inChn} value and
-#' with an \code{inChn} that accounts for the spatial reduction caused by
-#' \code{tCrop} (input chip size minus 2 * tCrop).
+#' When \code{doGP = FALSE}, the following 6 LSPs are generated, each of which is rescaled
+#' to a range of 0 to 1. See the help for the associated function for the formulas:
+#' \enumerate{
+#'   \item Hillslope TPI (\code{\link{makeTPI}}) using a circular window (hsRadius), clamped to -10 to 10.
+#'   \item Square root of slope in degrees (\code{\link{makeSlope}}), clamped to 0 to 10.
+#'   \item Local TPI (\code{\link{makeTPI}}) using an annulus window (innerRadius and outerRadius), clamped to -10 to 10.
+#'   \item Mean of 4 hillshades (\code{\link{makeHillshade}}) illuminated from the north, east, south, and west with a sun altitude of 45 degrees.
+#'   \item Profile curvature (\code{\link{makeCrv}}), clamped to -0.1 to 0.1.
+#'   \item Planform curvature (\code{\link{makeCrv}}), clamped to -0.1 to 0.1.
+#' }
+#'
+#' When \code{doGP = TRUE}, LSPs 2 through 6 are also calculated from each of 5 levels of a Gaussian pyramid of the
+#' DTM for a total of 31 LSPs.
+#'
+#' The segmentation model supplied via \code{segMod} must be instantiated with an \code{inChn} value equal to the
+#' number of LSPs (6 or 31). It receives chips with a height and width of spatDim - 2 * tCrop, so this size must
+#' be supported by the model. The predictions also have this size, so the masks must be cropped by \code{tCrop}
+#' when calculating the loss and assessment metrics (e.g., using the cropFactorMsk argument).
 #'
 #' @param segMod An already-instantiated trainable segmentation model
 #' (torch \code{nn_module}). Must accept the number of input channels produced
@@ -341,7 +355,7 @@ lspModule <- torch::nn_module(
 #' @param spatDim Spatial dimension (height = width) of the input chip in cells.
 #' Default is 640.
 #' @param tCrop Number of rows and columns to crop from each side of the LSP
-#' output before passing to the segmentation model. This removes edge artefacts
+#' output before passing to the segmentation model. This removes edge artifacts
 #' introduced by the convolution-based LSP calculations. Default is 64.
 #' @param doGP Whether to compute Gaussian Pyramids of the DTM and derive LSPs
 #' at multiple scales. Default is FALSE. If FALSE, 6 LSPs are passed to the
@@ -376,7 +390,7 @@ defineTerrainSeg <- torch::nn_module(
 
     self$segMod <- segMod
 
-    self$gaussPyramid <- gaussPyramids(1, spatDim)
+    if (doGP) self$gaussPyramid <- gaussPyramids(1, spatDim)
 
     self$lspOrig <- lspModule(cellSize     = cellSize,
                               innerRadius  = innerRadius,

@@ -1,4 +1,4 @@
-#' assessRaster
+#' Assess predictions using raster grids
 #'
 #' Assess semantic segmentation model using categorical raster grids (wall-to-wall
 #' reference data and predictions)
@@ -13,14 +13,14 @@
 #' accuracy or recall, and macroUA = macro-averaged class aggregated user's accuracy or
 #' precision), class-level user's accuracies or precisions ($userAccuracies),
 #' class-level producer's accuracies or recalls ($producerAccuracies), and class-level
-#' F1-scores ($F1Scores). For a binary case, the $Classes, $referenceCounts,
-#' $predictionCounts, and $confusionMatrix objects are also returned; however, the $aggMets
+#' F1-scores ($f1Scores). For a binary case, the $Classes, $referenceCounts,
+#' $predictionCounts, and $confusionMatrix objects are also returned; however, the $aggMetrics
 #' object is replaced with $Mets, which stores the following metrics: overall accuracy, recall,
 #' precision, specificity, negative predictive value (NPV), and F1-score.
 #' For binary cases, the second class is assumed to be the positive case.
 #'
 #' @param reference SpatRaster object of reference class codes/indices.
-#' @param predicted SpatRaster object of reference class codes/indices.
+#' @param predicted SpatRaster object of predicted class codes/indices.
 #' @param multiclass TRUE or FALSE. If more than two classes are differentiated,
 #' use TRUE. If only two classes are differentiated and there are positive and
 #' background/negative classes, use FALSE. Default is TRUE.
@@ -30,11 +30,12 @@
 #' For a binary classification, it is assumed that the first class is "Background" and
 #' the second class is "Positive".
 #' @param decimals Number of decimal places to return for assessment metrics. Default is 4.
+#' @param cCodes Optional vector of numeric class codes in the same order as mappings. Only needed
+#' if a class does not occur in either raster. By default, all codes that occur in at least one of
+#' the rasters are used in ascending order.
 #' @return List object containing the resulting metrics and ancillary information.
 #' @examples
 #' if(requireNamespace("terra", quietly = TRUE)){
-#' require(torch)
-#' require(terra)
 #' #Multiclass example
 #'
 #' #Generate example data as SpatRasters
@@ -69,11 +70,51 @@
 assessRaster <- function(reference,
                          predicted,
                          multiclass=TRUE,
-                         mappings=levels(as.factor(reference)),
-                         decimals=4){
+                         mappings=NULL,
+                         decimals=4,
+                         cCodes=NULL){
 
-    stackG <- c(predicted, reference)
-    t1 <- terra::crosstab(stackG, long = FALSE, useNA = FALSE)
+    refCats <- if(terra::is.factor(reference)[1]) terra::cats(reference)[[1]] else NULL
+    predCats <- if(terra::is.factor(predicted)[1]) terra::cats(predicted)[[1]] else NULL
+    if(!is.null(refCats) && !is.null(predCats)){
+      predLabs <- predCats[match(refCats[[1]], predCats[[1]]), 2]
+      if(any(as.character(predLabs) != as.character(refCats[[2]]), na.rm=TRUE)){
+        stop("reference and predicted use different labels for the same class codes.")
+      }
+    }
+
+    # Tabulate by class code so that classes missing from one raster are retained
+    stackG <- c(predicted[[1]], reference[[1]])
+    levels(stackG) <- list(NULL, NULL)
+    names(stackG) <- c("Predicted", "Reference")
+    cnts <- terra::crosstab(stackG, long = TRUE, useNA = FALSE)
+    cntP <- as.numeric(as.character(cnts[[1]]))
+    cntR <- as.numeric(as.character(cnts[[2]]))
+
+    if(is.null(cCodes)){
+      cCodes <- sort(unique(c(cntP, cntR)))
+    }else if(!all(c(cntP, cntR) %in% cCodes)){
+      stop("The rasters contain class codes that are not in cCodes.")
+    }
+    if(is.null(mappings)){
+      mappings <- as.character(cCodes)
+      if(!is.null(refCats)){
+        labs <- as.character(refCats[match(cCodes, refCats[[1]]), 2])
+        mappings <- ifelse(is.na(labs), mappings, labs)
+      }
+    }
+    if(length(mappings) != length(cCodes)){
+      stop("Found ", length(cCodes), " class code(s) (", paste(cCodes, collapse=", "),
+           ") but ", length(mappings), " mapping(s). If a class is absent from both rasters, ",
+           "provide all class codes using cCodes.")
+    }
+    if(multiclass == FALSE && length(cCodes) != 2){
+      stop("A binary assessment requires two classes. Provide both class codes using cCodes.")
+    }
+
+    t1 <- matrix(0, nrow=length(cCodes), ncol=length(cCodes))
+    t1[cbind(match(cntP, cCodes), match(cntR, cCodes))] <- cnts[[3]]
+    t1 <- as.table(t1)
 
     if(multiclass == TRUE){
       colnames(t1) <- mappings

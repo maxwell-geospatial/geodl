@@ -1,6 +1,6 @@
-#' viewDist
+#' View boundary distances and edge weights
 #'
-#' Visualise a mini-batch of image chips, masks, distance-to-boundary grids,
+#' Visualize a mini-batch of image chips, masks, distance-to-boundary grids,
 #' and the resulting edge-weight surface for a DataLoader that supplies distance grids.
 #'
 #' Plots four panels stacked vertically:
@@ -21,7 +21,7 @@
 #'   \item{\code{"linear"}}{Weight decreases linearly from \code{maxWght} at distance 0
 #'         to \code{minWght} at \code{distThreshold} (when \code{prioritizeEdge = TRUE}),
 #'         clamped beyond the threshold.}
-#'   \item{\code{"gaussian"}}{Weight follows a Gaussian curve centred at distance 0 with
+#'   \item{\code{"gaussian"}}{Weight follows a Gaussian curve centered at distance 0 with
 #'         sigma = distThreshold / 3, so the weight equals approximately \code{minWght}
 #'         at the threshold and is clamped to \code{minWght} beyond it (when
 #'         \code{prioritizeEdge = TRUE}).}
@@ -41,7 +41,7 @@
 #' @param b Index of the image channel mapped to the blue display channel. Default is 3.
 #' @param cCodes Integer class codes as a vector, one per class.
 #' @param cNames Character vector of class names, in the same order as \code{cCodes}.
-#' @param cColors Character vector of display colours for the mask panel, in the same
+#' @param cColors Character vector of display colors for the mask panel, in the same
 #'   order as \code{cCodes}.
 #' @param edgeMode Character string specifying how distances are converted to weights.
 #'   One of \code{"threshold"}, \code{"linear"}, or \code{"gaussian"} (default).
@@ -195,6 +195,8 @@ viewDist <- function(dataLoader,
     " | prioritize = ", ifelse(prioritizeEdge, "edge", "far"), "]"
   )
 
+  oldpar <- graphics::par(no.readonly = TRUE)
+  on.exit(graphics::par(oldpar))
   layout(matrix(1:4, nrow = 4), heights = c(1, 1, 1, 1))
   par(mar = c(1, 1, 2, 5))
 

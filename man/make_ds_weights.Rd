@@ -2,19 +2,21 @@
 % Please edit documentation in R/utilities.R
 \name{make_ds_weights}
 \alias{make_ds_weights}
-\title{make_ds_weights}
+\title{Make deep supervision loss weights}
 \usage{
 make_ds_weights(weights)
 }
 \arguments{
 \item{weights}{Numeric vector of initial loss weights. The first element is
 the primary (full-resolution) output; subsequent elements are ancillary
-outputs in coarsest-to-finest order. All values must be non-negative.}
+outputs in order of decreasing spatial resolution. All values must be
+non-negative.}
 }
 \value{
 An R environment with a single element \code{$values} containing
 the current weight vector. Passed by reference, so updates made by
-\code{callback_ds_weight_decay} are immediately visible to \code{ds_loss}.
+\code{callback_ds_weight_decay} are immediately visible to
+the loss.
 }
 \description{
 Create a shared mutable weight container for deep supervision loss weighting.

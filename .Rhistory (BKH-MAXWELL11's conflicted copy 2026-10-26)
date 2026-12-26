@@ -1,0 +1,512 @@
+expRatio = 4
+)
+)
+dlabModel <- defineDLab(
+defineDLab(
+inChn = 6,
+nCls = 2,
+actFunc = "gelu",
+encBlocks = "double",
+decBlock = "double",
+useRes = FALSE,
+enChn = c(16, 32, 64, 128),
+btnChn = 256,
+lowLevelChn = 48,
+dcChn = 256,
+dilRates = c(6, 12, 18),
+dilChn = c(256, 256, 256, 256),
+negative_slope = 0.01,
+expRatio = 4
+)
+)
+dlabModel <- defineDLab(
+inChn = 6,
+nCls = 2,
+actFunc = "gelu",
+encBlocks = "double",
+decBlock = "double",
+useRes = FALSE,
+enChn = c(16, 32, 64, 128),
+btnChn = 256,
+lowLevelChn = 48,
+dcChn = 256,
+dilRates = c(6, 12, 18),
+dilChn = c(256, 256, 256, 256),
+negative_slope = 0.01,
+expRatio = 4
+)
+fitted <- defineTerrainSeg |>
+luz::setup(
+loss = defineUnifiedFocalLoss(nCls=2,
+cropFactorMsk = 64,
+lambda=0,
+gamma=.7,
+delta=0.6,
+smooth = 1e-8,
+zeroStart=FALSE,
+clsWghtsDist=1,
+clsWghtsReg=c(0.3, 0.7),
+useLogCosH =FALSE,
+device="cuda"),
+optimizer = optim_adamw,
+metrics = list(
+luz_metric_overall_accuracy(nCls=2,
+cropFactorMsk=64,
+smooth=1,
+mode = "multiclass",
+zeroStart= FALSE),
+luz_metric_f1score(nCls=2,
+cropFactorMsk=64,
+smooth=1,
+mode = "multiclass",
+zeroStart= FALSE,
+clsWghts=c(0,1)),
+luz_metric_recall(nCls=2,
+cropFactorMsk=64,
+smooth=1,
+mode = "multiclass",
+zeroStart= FALSE,
+clsWghts=c(0,1)),
+luz_metric_precision(nCls=2,
+cropFactorMsk=64,
+smooth=1,
+mode = "multiclass",
+zeroStart= FALSE,
+clsWghts=c(0,1))
+)
+) |>
+set_hparams(segMod= dlabModel,
+cellSize = 2,
+spatDim=640,
+tCrop = 64,
+doGP = FALSE,
+innerRadius = 2,
+outerRadius = 10,
+hsRadius = 50,
+smoothRadius = 11) |>
+set_opt_hparams(lr = 1e-3,
+) |>
+fit(
+data       = trainDL,
+epochs     = 25,
+valid_data = valDL,
+callbacks  = list(
+luz_callback_lr_scheduler(
+torch::lr_one_cycle,
+max_lr          = .01,
+pct_start       = 0.3,
+epochs          = 25,
+steps_per_epoch = length(trainDL)
+),
+callback_ema(
+warmup_steps = 50,
+save_dir     = "C:/22318522/vfillDL/models/",
+prefix       = "ema_epoch"
+),
+luz_callback_csv_logger("C:/22318522/vfillDL/models/lcaiLogs.csv"),
+callback_training_log(path = "C:/22318522/vfillDL/models/trainingLogs.csv"),
+callback_save_model_state_dict(
+save_dir = "C:/22318522/vfillDL/models/",
+prefix   = "epoch"
+)
+),
+accelerator = accelerator(
+device_placement = TRUE,
+cpu              = FALSE,
+cuda_index       = torch::cuda_current_device()
+),
+verbose = TRUE
+)
+#Read in saved metrics
+allMets <- read_csv(str_glue('C:/22318522/vfillDL/models/trainingLogs.csv'))
+#Graph losses
+ggplot(allMets, aes(x=epoch, y=loss, color=set))+
+geom_line(lwd=1)+
+labs(x="Epoch", y="Loss", color="Set")
+#Read in saved metrics
+allMets <- read_csv(str_glue("C:/22318522/vfillDL/models/lcaiLogs.csv"))
+#Graph losses
+ggplot(allMets, aes(x=epoch, y=loss, color=set))+
+geom_line(lwd=1)+
+labs(x="Epoch", y="Loss", color="Set")
+#Graph F1-score
+ggplot(allMets, aes(x=epoch, y=f1score, color=set))+
+geom_line(lwd=1)+
+labs(x="Epoch", y="F1-Score", color="Set")
+#Graph recall
+ggplot(allMets, aes(x=epoch, y=recall, color=set))+
+geom_line(lwd=1)+
+labs(x="Epoch", y="Recall", color="Set")
+#Graph precision
+ggplot(allMets, aes(x=epoch, y=precision, color=set))+
+geom_line(lwd=1)+
+labs(x="Epoch", y="Precision", color="Set")
+dlabModel2 <- defineDLab(
+inChn = 6,
+nCls = 2,
+actFunc = "gelu",
+encBlocks = "double",
+decBlock = "double",
+useRes = FALSE,
+enChn = c(16, 32, 64, 128),
+btnChn = 256,
+lowLevelChn = 48,
+dcChn = 256,
+dilRates = c(6, 12, 18),
+dilChn = c(256, 256, 256, 256),
+negative_slope = 0.01,
+expRatio = 4
+)
+newModel <- defineTerrainSeg(segMod= dlabModel2,
+cellSize = 2,
+spatDim=640,
+tCrop = 64,
+doGP = FALSE,
+innerRadius = 2,
+outerRadius = 10,
+hsRadius = 50,
+smoothRadius = 11)$to(device="cuda")
+newModel$load_state_dict(torch_load(str_glue("C:/22318522/vfillDL/models/ema_epoch_022.pt")))
+newModel$eval()
+dtm <- rast("C:/Users/amaxwel6/Dropbox/code_dev/geodl/newExamples_6_24_2026/chpt16/chpt16/gslrData/chpt16/data/dtm.tif")
+slp <- terrain(dtm, v ="slope", unit="radians")
+asp <- terrain(dtm, v ="aspect", unit="radians")
+hs <- shade(slp, asp, angle=45, direction=315)
+tm_shape(hs)+
+tm_raster(col.scale = tm_scale_continuous(values="-brewer.greys"))
+predCls <-geodl::predictSpatial(imgIn="C:/Users/amaxwel6/Dropbox/code_dev/geodl/newExamples_6_24_2026/chpt16/chpt16/gslrData/chpt16/data/dtm.tif",
+model=newModel,
+predOut="C:/Users/amaxwel6/Dropbox/code_dev/geodl/newExamples_6_24_2026/chpt16/chpt16/gslrData/chpt16/data/dtmPred.tif",
+mode="multiclass",
+predType="class",
+doPad = TRUE,
+predPad = 64,
+useCUDA= TRUE,
+nCls=2,
+chpSize=640,
+stride_x=128,
+stride_y=128,
+crop=128,
+nChn=1,
+normalize=FALSE,
+rescaleFactor=1,
+usedDS=FALSE)
+predCls <- rast("C:/Users/amaxwel6/Dropbox/code_dev/geodl/newExamples_6_24_2026/chpt16/chpt16/gslrData/chpt16/data/dtmPred.tif")
+predCls2 <- predCls
+predCls2[predCls2 == 0] <- NA
+predCls2[predCls2 == 1] <- NA
+tm_shape(hs)+
+tm_raster(col.scale = tm_scale_continuous(values="-brewer.greys"))+
+tm_shape(predCls2)+
+tm_raster(col.scale = tm_scale_categorical(labels = c("Valley Fill"),
+values = c("brown1")),
+col.legend = tm_legend("Features"))
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+library(tidyverse)
+library(terra)
+library(sf)
+library(torch)
+library(luz)
+library(tmap)
+library(tmaptools)
+#library(geodl)
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+#Seed R's base RNG (chip shuffling, augmentations, dataloader shuffling) and
+#torch's RNG (model weight initialization, training loop) with one call.
+#This must run before the chips are shuffled and the datasets, dataloaders,
+#and model are created.
+setSeed(42)
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+fldPth <- "C:/geodlTests/vfillDLMini/vfillDLMini/"
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+trainDF <- makeChipsDF(folder=str_glue("{fldPth}train/"),
+extension=".tif",
+mode="Divided",
+shuffle=TRUE) |>
+filter(division=="Positive")
+valDF <- makeChipsDF(folder=str_glue("{fldPth}val/"),
+extension=".tif",
+mode="Divided",
+shuffle=TRUE)
+testDF <- makeChipsDF(folder=str_glue("{fldPth}test/"),
+extension=".tif",
+mode="Divided",
+shuffle=TRUE)
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+trainDS <- defineSegDataSet(chpDF=trainDF,
+folder=str_glue("{fldPth}train/"),
+mskAdd = 1,
+doAugs = TRUE,
+maxAugs = 3,
+probVFlip = .5,
+probHFlip = .5,
+probRotation = .5)
+valDS <- defineSegDataSet(chpDF=valDF,
+folder=str_glue("{fldPth}val/"),
+mskAdd = 1)
+testDS <- defineSegDataSet(chpDF=testDF,
+folder=str_glue("{fldPth}test/"),
+mskAdd = 1)
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+trainDL <- torch::dataloader(trainDS,
+batch_size=10,
+shuffle=TRUE,
+drop_last = FALSE)
+valDL <- torch::dataloader(valDS,
+batch_size=10,
+shuffle=FALSE,
+drop_last = FALSE)
+testDL <- torch::dataloader(testDS,
+batch_size=10,
+shuffle=FALSE,
+drop_last = FALSE)
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+viewBatch(dataLoader=trainDL,
+nCols = 5,
+r = 1,
+g = 2,
+b = 3,
+cCodes=c(1, 2),
+cNames=c("Background", "Valley Fill Face"),
+cColors=c("gray", "darksalmon")
+)
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+trainStats <- describeBatch(trainDL,
+zeroStart=FALSE)
+valStats <- describeBatch(valDL,
+zeroStart=FALSE)
+testStats <- describeBatch(testDL,
+zeroStart=FALSE)
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+trainStats
+valStats
+testStats
+dsW <- make_ds_weights(c(0.6, 0.2, 0.1, 0.1))
+fitted <- defineUNet |>
+luz::setup(
+loss = defineUnifiedFocalLossDS(nCls=2,
+weight_env=dsW,
+lambda=0,
+gamma=.7,
+delta=0.6,
+smooth = 1e-8,
+zeroStart=FALSE,
+clsWghtsDist=1,
+clsWghtsReg=c(0.3, 0.7),
+useLogCosH =FALSE,
+device="cuda"),
+optimizer = optim_adamw,
+metrics = list(
+luz_metric_overall_accuracy(nCls=2,
+smooth=1,
+mode = "multiclass",
+zeroStart= FALSE,
+usedDS=TRUE),
+luz_metric_f1score(nCls=2,
+smooth=1,
+mode = "multiclass",
+zeroStart= FALSE,
+clsWghts=c(0,1),
+usedDS=TRUE),
+luz_metric_recall(nCls=2,
+smooth=1,
+mode = "multiclass",
+zeroStart= FALSE,
+clsWghts=c(0,1),
+usedDS=TRUE),
+luz_metric_precision(nCls=2,
+smooth=1,
+mode = "multiclass",
+zeroStart= FALSE,
+clsWghts=c(0,1),
+usedDS=TRUE)
+)
+) |>
+set_hparams(inChn = 3,
+nCls = 2,
+actFunc = "gelu",
+useRes = TRUE,
+useCBAM = TRUE,
+useDS = TRUE,
+enChn = c(16,32,64,128),
+dcChn = c(128,64,32,16),
+btnChn = 256,
+negative_slope = 0.01) |>
+set_opt_hparams(lr = 1e-3) |>
+fit(data = trainDL,
+epochs = 25,
+valid_data = valDL,
+callbacks = list(luz_callback_csv_logger("C:/geodlTests/vfillDLMini/vfillDLMini/experiment/vfillLogs.csv"),
+callback_ds_weight_decay(weight_env = dsW,
+decay = "linear",
+primary_only_frac = 0.1),
+callback_training_log(path = "C:/geodlTests/vfillDLMini/vfillDLMini/experiment/vfillTrainingLog.csv",
+weight_env = dsW),
+callback_save_model_state_dict(save_dir = "C:/geodlTests/vfillDLMini/vfillDLMini/experiment/", prefix = "epoch")),
+accelerator = accelerator(device_placement = TRUE,
+cpu = FALSE,
+cuda_index = torch::cuda_current_device()),
+verbose=TRUE)
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+#Read in saved metrics
+allMets <- read_csv(str_glue('C:/geodlTests/vfillDLMini/vfillDLMini/experiment/vfillLogs.csv'))
+#Graph losses
+ggplot(allMets, aes(x=epoch, y=loss, color=set))+
+geom_line(lwd=1)+
+labs(x="Epoch", y="Loss", color="Set")
+#Graph F1-score
+ggplot(allMets, aes(x=epoch, y=f1score, color=set))+
+geom_line(lwd=1)+
+labs(x="Epoch", y="F1-Score", color="Set")
+#Graph recall
+ggplot(allMets, aes(x=epoch, y=recall, color=set))+
+geom_line(lwd=1)+
+labs(x="Epoch", y="Recall", color="Set")
+#Graph precision
+ggplot(allMets, aes(x=epoch, y=precision, color=set))+
+geom_line(lwd=1)+
+labs(x="Epoch", y="Precision", color="Set")
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+newModel <- defineUNet(inChn = 3,
+nCls = 2,
+actFunc = "gelu",
+useRes = TRUE,
+useCBAM = TRUE,
+useDS = TRUE,
+enChn = c(16,32,64,128),
+dcChn = c(128,64,32,16),
+btnChn = 256,
+negative_slope = 0.0)$to(device="cuda")
+newModel$load_state_dict(torch_load("C:/geodlTests/vfillDLMini/vfillDLMini/experiment/epoch_023.pt"))
+newModel$eval()
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+viewBatchPreds(dataLoader=testDL,
+model=newModel,
+mode="multiclass",
+nCols =4,
+r = 1,
+g = 2,
+b = 3,
+cCodes=c(1,2),
+cNames=c("Background", "Valley Fill Face"),
+cColors=c("gray", "darksalmon"),
+useCUDA=TRUE,
+probs=FALSE,
+usedDS=TRUE)
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+metricsOut <- assessDL(dl=testDL,
+model=newModel,
+batchSize=8,
+size=512,
+nCls=2,
+multiclass=FALSE,
+cCodes=c(1,2),
+cNames=c("Background", "Valley Fill Face"),
+usedDS=TRUE,
+useCUDA=TRUE,
+decimals=4)
+print(metricsOut)
+#| eval: false
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+predCls <- predictSpatial(imgIn=str_glue("C:/geodlTests/vfillDLMini/vfillDLMini/dtmStk.tif"),
+model=newModel,
+predOut=str_glue("C:/geodlTests/vfillDLMini/vfillDLMini/experiment/dtmStkPred.tif"),
+mode="multiclass",
+predType="class",
+useCUDA=TRUE,
+nCls=2,
+chpSize=512,
+stride_x=256,
+stride_y=256,
+crop=50,
+nChn=3,
+normalize=FALSE,
+rescaleFactor=1,
+usedDS=TRUE)
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+terra::plotRGB(terra::rast(str_glue("C:/geodlTests/vfillDLMini/vfillDLMini/dtmStk.tif"))*255)
+#| eval: true
+#| echo: true
+#| include: true
+#| error: false
+#| message: false
+#| warning: false
+predCls <- rast("C:/geodlTests/vfillDLMini/vfillDLMini/experiment/dtmStkPred.tif")
+terra::plot(predCls, type="classes",
+axes=FALSE,
+levels=c("Background", "Valley Fill Face"),
+col=c("gray", "darksalmon"))

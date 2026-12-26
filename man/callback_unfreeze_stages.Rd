@@ -2,7 +2,7 @@
 % Please edit documentation in R/utilities.R
 \name{callback_unfreeze_stages}
 \alias{callback_unfreeze_stages}
-\title{callback_unfreeze_stages}
+\title{Unfreeze model stages during training}
 \usage{
 callback_unfreeze_stages(schedule)
 }
@@ -30,10 +30,12 @@ freeze applied by \code{callback_freeze_stages} or by pre-training setup
 epochs are supported via the \code{schedule} argument.
 
 Component names must match the submodule field names used inside the model.
-For \code{defineUNet} and \code{defineUNet3p} the stage names are
+For \code{defineUNet} the stage names are
 \code{"e1"}, \code{"e2"}, \code{"e3"}, \code{"e4"}, \code{"btn"},
-\code{"d1"}, \code{"d2"}, \code{"d3"}, \code{"d4"}. For
-\code{defineMobileUNet} and \code{defineEfficientUNetB2} there are five
+\code{"d1"}, \code{"d2"}, \code{"d3"}, \code{"d4"}. For \code{defineUNet3p}
+they are \code{"encoder1"} through \code{"encoder4"}, \code{"btn"}, and
+\code{"d1Blk"} through \code{"d4Blk"}. For
+\code{defineMobileUNet}, \code{defineResNetUNet}, and \code{defineEfficientUNetB2} there are five
 encoder stages (\code{"e1"} through \code{"e5"}) and five decoder stages
 (\code{"d1"} through \code{"d5"}).
 

@@ -2,7 +2,7 @@
 % Please edit documentation in R/assessPnts.R
 \name{assessPnts}
 \alias{assessPnts}
-\title{assessPnts}
+\title{Assess predictions at point locations}
 \usage{
 assessPnts(
   reference,
@@ -52,8 +52,8 @@ class aggregated F1-score, macroPA = macro-averaged class aggregated producer's
 accuracy or recall, and macroUA = macro-averaged class aggregated user's accuracy or
 precision), class-level user's accuracies or precisions ($userAccuracies),
 class-level producer's accuracies or recalls ($producerAccuracies), and class-level
-F1-scores ($F1Scores). For a binary case, the $Classes, $referenceCounts,
-$predictionCounts, and $confusionMatrix objects are also returned; however, the $aggMets
+F1-scores ($f1Scores). For a binary case, the $Classes, $referenceCounts,
+$predictionCounts, and $confusionMatrix objects are also returned; however, the $aggMetrics
 object is replaced with $Mets, which stores the following metrics: overall accuracy, recall,
 precision, specificity, negative predictive value (NPV), and F1-score.
 For binary cases, the second class is assumed to be the positive case.

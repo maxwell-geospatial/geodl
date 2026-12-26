@@ -750,6 +750,8 @@ asppComp <- torch::nn_module(
                              negative_slope = negative_slope)
       } else if (actFunc == "swish") {
         torch::nn_silu(inplace = TRUE)
+      } else if (actFunc == "gelu") {
+        torch::nn_gelu()
       } else {
         torch::nn_relu(inplace = TRUE)
       }
@@ -1603,7 +1605,7 @@ dws <- torch::nn_module(
 
 
 
-#' defineUNet
+#' Define a UNet model
 #'
 #' Define a UNet architecture for geospatial semantic segmentation.
 #'
@@ -1616,17 +1618,17 @@ dws <- torch::nn_module(
 #' use one of several block implementations via \code{encBlocks}, \code{decBlocks},
 #' and \code{btnBlock}:
 #' \itemize{
-#'   \item \code{"double"} — the standard double 3x3 convolution block (default
+#'   \item \code{"double"} - the standard double 3x3 convolution block (default
 #'         everywhere). Becomes a residual double convolution block when
 #'         \code{useRes = TRUE}.
-#'   \item \code{"dws"} — a double convolution block whose second 3x3 convolution
+#'   \item \code{"dws"} - a double convolution block whose second 3x3 convolution
 #'         is replaced with a depthwise separable convolution (\code{dwsDoubleConv}).
 #'         Becomes a residual variant (\code{dwsDoubleConvR}) when \code{useRes = TRUE}.
-#'   \item \code{"convnext"} — a ConvNeXt-style block (depthwise 7x7, LayerNorm,
+#'   \item \code{"convnext"} - a ConvNeXt-style block (depthwise 7x7, LayerNorm,
 #'         1x1 inverted-bottleneck expansion, GELU, 1x1 projection, residual;
 #'         \code{doubleConvBlkCNX}). Always residual and always GELU, so
 #'         \code{useRes} and \code{actFunc} do not affect these blocks.
-#'   \item \code{"aspp"} — (\code{btnBlock} only) a modified atrous spatial
+#'   \item \code{"aspp"} - (\code{btnBlock} only) a modified atrous spatial
 #'         pyramid pooling module for multi-scale context.
 #' }
 #'
@@ -1640,6 +1642,14 @@ dws <- torch::nn_module(
 #' generated at each stage in the decoder (\code{useDS}). Because CBAM already
 #' performs both channel and spatial recalibration, setting \code{useCBAM = TRUE}
 #' forces \code{useSE} and \code{useAttn} to FALSE.
+#'
+#' The model instance has the following methods:
+#' \itemize{
+#'   \item \code{load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)} loads a saved state dictionary (e.g.,
+#'         a file written by \code{\link{callback_save_model_state_dict}}) into the full model or only the encoder.
+#'   \item \code{freeze_encoder(freeze = TRUE)} freezes or unfreezes the encoder.
+#'   \item \code{get_param_groups(stageLRs)} returns optimizer parameter groups with a learning rate for each stage.
+#' }
 #'
 #' @param inChn Number of channels, bands, or predictor variables in the input
 #' image or raster data. Default is 3.
@@ -1701,7 +1711,7 @@ dws <- torch::nn_module(
 #' and decoder stages d1, d2, d3, d4 (in that order). When provided, call
 #' \code{model$get_param_groups()} to obtain a list of optimizer parameter
 #' groups with per-stage learning rates. Default is NULL (single learning rate).
-#' @return Unet model instance as torch nn_module
+#' @return UNet model instance as torch nn_module.
 #' @export
 defineUNet <- torch::nn_module(
   "UNet",
@@ -1853,6 +1863,11 @@ defineUNet <- torch::nn_module(
                            dilRates=dilRates,
                            actFunc=actFunc,
                            negative_slope=negative_slope)
+    }else if(btnBlock == "dws" & useRes == TRUE){
+      self$btn <- geodl:::dwsDoubleConvR(inChn=enChn[4],
+                                         outChn=btnChn,
+                                         actFunc=actFunc,
+                                         negative_slope=negative_slope)
     }else if(btnBlock == "dws"){
       self$btn <- geodl:::dwsDoubleConv(inChn=enChn[4],
                                         outChn=btnChn,
@@ -2024,6 +2039,13 @@ defineUNet <- torch::nn_module(
     }
   },
 
+  # Keep the batch normalization statistics of frozen layers fixed
+  train = function(mode = TRUE) {
+    out <- super$train(mode)
+    if (isTRUE(mode)) .evalFrozenBN(self)
+    invisible(out)
+  },
+
   get_param_groups = function(stageLRs = self$stageLRs) {
     if (is.null(stageLRs)) {
       return(list(list(params = unname(self$parameters))))
@@ -2066,8 +2088,7 @@ defineUNet <- torch::nn_module(
       pfx <- c("e1.", "e2.", "e3.", "e4.")
       if (self$useSE) pfx <- c(pfx, "se1.", "se2.", "se3.", "se4.")
       if (self$useCBAM) pfx <- c(pfx, "cbam1.", "cbam2.", "cbam3.", "cbam4.")
-      keep <- vapply(names(state), function(k) any(startsWith(k, pfx)), logical(1L))
-      self$load_state_dict(state[keep], strict = FALSE)
+      .loadPartialState(self, state, pfx)
     } else {
       self$load_state_dict(state)
     }
@@ -2086,7 +2107,7 @@ defineUNet <- torch::nn_module(
 
 
 
-#' defineMobileUNet
+#' Define a UNet model with a MobileNet-v2 encoder
 #'
 #' Define a UNet architecture for geospatial semantic segmentation with a MobileNet-v2 backbone.
 #'
@@ -2095,21 +2116,30 @@ defineUNet <- torch::nn_module(
 #' [here](https://blogs.rstudio.com/ai/posts/2021-10-29-segmentation-torch-android/). This architecture
 #' has 6 blocks in the encoder (including the bottleneck) and 5 blocks in the decoder. The user is able to implement
 #' deep supervision (useDS = TRUE) and attention gates along the skip connections (useAttn = TRUE). If ImageNet weights
-#' are used and more then three predictor variables are provided, ImageNet weights in the layer of the encoder block are
-#' averaged. If three channels or predictor variables are provided, the user can specify to user the ImageNet weights or
-#' average them.
+#' are used and the number of predictor variables is not three, the ImageNet weights in the first layer of the encoder are
+#' averaged. If three channels or predictor variables are provided, the user can choose to use the original ImageNet
+#' weights or average them.
+#'
+#' The model instance has the following methods:
+#' \itemize{
+#'   \item \code{load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)} loads a saved state dictionary (e.g.,
+#'         a file written by \code{\link{callback_save_model_state_dict}}) into the full model or only the encoder.
+#'   \item \code{freeze_encoder(freeze = TRUE)} freezes or unfreezes the encoder.
+#'   \item \code{get_param_groups(stageLRs)} returns optimizer parameter groups with a learning rate for each stage.
+#' }
 #'
 #' @param inChn Number of input channels or predictor variables. Default is 3.
 #' @param nCls Number of classes being differentiated. For a binary classification,
 #' this can be either 1 or 2. If 2, the problem is treated as a multiclass problem,
 #' and a multiclass loss metric should be used. Default is 3.
-#' @param pretrainedEncoder TRUE or FALSE. Whether or not to initialized using pre-trained
+#' @param pretrainedEncoder TRUE or FALSE. Whether or not to initialize using pre-trained
 #' ImageNet weights for the MobileNet-v2 encoder. Default is TRUE.
-#' @param freezeEncoder TRUE or FALSE. Whether or not to freeze the encoder during training. T
-#' he default is TRUE. If TRUE, only the decoder component is trained.
+#' @param freezeEncoder TRUE or FALSE. Whether or not to freeze the encoder during training.
+#' The default is TRUE. If TRUE, only the decoder component is trained.
 #' @param avgImNetWeights TRUE or FALSE. If three predictor variables are provided
-#' and ImageNet weights are used, whether or not to use the original weights or average them.
-#' Default is FALSE.
+#' and ImageNet weights are used, whether to average the weights in the first layer (TRUE) or use the
+#' original weights (FALSE). If the number of predictor variables is not three, the weights are always
+#' averaged regardless of this argument. Default is FALSE.
 #' @param actFunc Defines activation function to use throughout the network (note
 #' that MobileNet-v2 layers are not impacted). "relu" = rectified linear unit (ReLU);
 #' "lrelu" = leaky ReLU; "swish" = swish; "gelu" = GELU. Default is "relu".
@@ -2120,8 +2150,8 @@ defineUNet <- torch::nn_module(
 #' the predictions are returned as a list object containing the 4 predictions. If FALSE,
 #' only the final prediction at the original resolution is returned. Default is FALSE
 #' or deep supervision is not implemented.
-#' @param dcChn Vector of 4 integers defining the number of output feature
-#' maps for each of the 4 decoder blocks. Default is 128, 64, 32, and 16.
+#' @param dcChn Vector of 5 integers defining the number of output feature
+#' maps for each of the 5 decoder blocks. Default is 256, 128, 64, 32, and 16.
 #' @param negative_slope If actFunc = "lrelu", specifies the negative slope term
 #' to use. Default is 0.01.
 #' @param stageLRs Optional numeric vector of length 11 specifying a base learning
@@ -2129,7 +2159,7 @@ defineUNet <- torch::nn_module(
 #' decoder stages d1, d2, d3, d4, d5 (in that order). Call
 #' \code{model$get_param_groups()} to obtain optimizer parameter groups with
 #' per-stage learning rates. Default is NULL (single learning rate).
-#' @return ModileUNet model instance as torch nn_module
+#' @return MobileUNet model instance as torch nn_module.
 #' @export
 defineMobileUNet <- torch::nn_module(
   "MobileUNet",
@@ -2199,8 +2229,8 @@ defineMobileUNet <- torch::nn_module(
       all_blocks      <- c(list(first_block_new), orig_feats[-1])
       self$base_model$features <- do.call(torch::nn_sequential, all_blocks)
 
-      cat("First conv rebuilt: weight size is now ",
-          self$base_model$features[[1]][[1]]$weight$size(), "\n")
+      message("First conv rebuilt: weight size is now ",
+              paste(self$base_model$features[[1]][[1]]$weight$size(), collapse = " "))
     }
 
     # 5) Optionally freeze encoder
@@ -2293,6 +2323,13 @@ defineMobileUNet <- torch::nn_module(
     }
   },
 
+  # Keep the batch normalization statistics of frozen layers fixed
+  train = function(mode = TRUE) {
+    out <- super$train(mode)
+    if (isTRUE(mode)) .evalFrozenBN(self)
+    invisible(out)
+  },
+
   get_param_groups = function(stageLRs = self$stageLRs) {
     if (is.null(stageLRs)) {
       return(list(list(params = unname(self$parameters))))
@@ -2328,8 +2365,7 @@ defineMobileUNet <- torch::nn_module(
     state <- torch::torch_load(path)
     if (encoderOnly) {
       pfx  <- c("e1.", "e2.", "e3.", "e4.", "e5.")
-      keep <- vapply(names(state), function(k) any(startsWith(k, pfx)), logical(1L))
-      self$load_state_dict(state[keep], strict = FALSE)
+      .loadPartialState(self, state, pfx)
     } else {
       self$load_state_dict(state)
     }
@@ -2347,7 +2383,7 @@ defineMobileUNet <- torch::nn_module(
 
 
 
-#' defineResNetUNet
+#' Define a UNet model with a ResNet encoder
 #'
 #' Define a UNet architecture for geospatial semantic segmentation with a ResNet backbone.
 #'
@@ -2368,6 +2404,14 @@ defineMobileUNet <- torch::nn_module(
 #' If ImageNet weights are used and the number of input channels differs from 3,
 #' or if \code{avgImNetWeights = TRUE}, the stem convolution weights are averaged
 #' over the input-channel dimension and expanded to \code{inChn} channels.
+#'
+#' The model instance has the following methods:
+#' \itemize{
+#'   \item \code{load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)} loads a saved state dictionary (e.g.,
+#'         a file written by \code{\link{callback_save_model_state_dict}}) into the full model or only the encoder.
+#'   \item \code{freeze_encoder(freeze = TRUE)} freezes or unfreezes the encoder.
+#'   \item \code{get_param_groups(stageLRs)} returns optimizer parameter groups with a learning rate for each stage.
+#' }
 #'
 #' @param inChn Number of input channels or predictor variables. Default is 3.
 #' @param nCls Number of classes being differentiated. For a binary classification,
@@ -2485,8 +2529,8 @@ defineResNetUNet <- torch::nn_module(
       new_conv$weight <- torch::nn_parameter(new_w$detach()$clone())
       self$base_model$conv1 <- new_conv
 
-      cat("Stem conv rebuilt: weight size is now ",
-          self$base_model$conv1$weight$size(), "\n")
+      message("Stem conv rebuilt: weight size is now ",
+              paste(self$base_model$conv1$weight$size(), collapse = " "))
     }
 
     # --------------------------------------------------
@@ -2588,6 +2632,13 @@ defineResNetUNet <- torch::nn_module(
     }
   },
 
+  # Keep the batch normalization statistics of frozen layers fixed
+  train = function(mode = TRUE) {
+    out <- super$train(mode)
+    if (isTRUE(mode)) .evalFrozenBN(self)
+    invisible(out)
+  },
+
   get_param_groups = function(stageLRs = self$stageLRs) {
     if (is.null(stageLRs)) {
       return(list(list(params = unname(self$parameters))))
@@ -2624,8 +2675,7 @@ defineResNetUNet <- torch::nn_module(
     state <- torch::torch_load(path)
     if (encoderOnly) {
       pfx  <- c("e1.", "e2.", "e3.", "e4.", "e5.")
-      keep <- vapply(names(state), function(k) any(startsWith(k, pfx)), logical(1L))
-      self$load_state_dict(state[keep], strict = FALSE)
+      .loadPartialState(self, state, pfx)
     } else {
       self$load_state_dict(state)
     }
@@ -2643,9 +2693,9 @@ defineResNetUNet <- torch::nn_module(
 
 
 
-#' defineUNet3p
+#' Define a UNet3+ model
 #'
-#' Define a UNet3+ architecture for use in a luz training loop.
+#' Define a UNet3+ architecture for geospatial semantic segmentation.
 #'
 #' Define a UNet3+-like architecture with full-scale skip connections. The user can
 #' specify the number of output feature maps from each encoder block, the per-branch
@@ -2681,6 +2731,14 @@ defineResNetUNet <- torch::nn_module(
 #' their input and output channel counts are always equal, the residual skip there
 #' is a parameter-free identity.
 #'
+#' The model instance has the following methods:
+#' \itemize{
+#'   \item \code{load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)} loads a saved state dictionary (e.g.,
+#'         a file written by \code{\link{callback_save_model_state_dict}}) into the full model or only the encoder.
+#'   \item \code{freeze_encoder(freeze = TRUE)} freezes or unfreezes the encoder.
+#'   \item \code{get_param_groups(stageLRs)} returns optimizer parameter groups with a learning rate for each stage.
+#' }
+#'
 #' The architecture was inspired by:
 #'
 #' Huang, H., Lin, L., Tong, R., Hu, H., Zhang, Q., Iwamoto, Y., Han, X., Chen, Y.W. and Wu, J., 2020, May.
@@ -2691,7 +2749,7 @@ defineResNetUNet <- torch::nn_module(
 #' image or raster data. Default is 3.
 #' @param nCls Number of classes being differentiated. For a binary classification,
 #' this can be either 1 or 2. If 2, the problem is treated as a multiclass problem,
-#' and a multiclass loss metric should be used. Default is 3.
+#' and a multiclass loss metric should be used. Default is 2.
 #' @param actFunc Activation function to use throughout the non-ConvNeXt blocks.
 #' "relu" = ReLU; "lrelu" = leaky ReLU; "swish" = SiLU/Swish; "gelu" = GELU.
 #' Default is "lrelu".
@@ -2731,7 +2789,7 @@ defineResNetUNet <- torch::nn_module(
 #' decoder projections), and decoder stages d1, d2, d3, d4 (in that order).
 #' Call \code{model$get_param_groups()} to obtain optimizer parameter groups.
 #' Default is NULL (single learning rate).
-#' @return UNet3+ model using nn_module().
+#' @return UNet3+ model instance as torch nn_module.
 #' @export
 defineUNet3p <- torch::nn_module(
   classname = "UNet3p",
@@ -2957,6 +3015,13 @@ defineUNet3p <- torch::nn_module(
     }
   },
 
+  # Keep the batch normalization statistics of frozen layers fixed
+  train = function(mode = TRUE) {
+    out <- super$train(mode)
+    if (isTRUE(mode)) .evalFrozenBN(self)
+    invisible(out)
+  },
+
   get_param_groups = function(stageLRs = self$stageLRs) {
     if (is.null(stageLRs)) {
       return(list(list(params = unname(self$parameters))))
@@ -2989,8 +3054,7 @@ defineUNet3p <- torch::nn_module(
                 "e1d4.", "e1d3.", "e1d2.", "e1d1.",
                 "e2d3.", "e2d2.", "e2d1.",
                 "e3d2.", "e3d1.", "e4d1.")
-      keep <- vapply(names(state), function(k) any(startsWith(k, pfx)), logical(1L))
-      self$load_state_dict(state[keep], strict = FALSE)
+      .loadPartialState(self, state, pfx)
     } else {
       self$load_state_dict(state)
     }
@@ -3012,7 +3076,7 @@ defineUNet3p <- torch::nn_module(
 
 
 
-#' defineEfficientUNetB2
+#' Define a UNet model with an EfficientNet-B2 encoder
 #'
 #' Define a UNet architecture for geospatial semantic segmentation with an EfficientNet-B2 backbone.
 #'
@@ -3024,6 +3088,14 @@ defineUNet3p <- torch::nn_module(
 #' add attention gates along the skip connections, freeze the encoder, and enable deep
 #' supervision.
 #'
+#' The model instance has the following methods:
+#' \itemize{
+#'   \item \code{load_weights(path, encoderOnly = FALSE, freezeEncoder = FALSE)} loads a saved state dictionary (e.g.,
+#'         a file written by \code{\link{callback_save_model_state_dict}}) into the full model or only the encoder.
+#'   \item \code{freeze_encoder(freeze = TRUE)} freezes or unfreezes the encoder.
+#'   \item \code{get_param_groups(stageLRs)} returns optimizer parameter groups with a learning rate for each stage.
+#' }
+#'
 #' @param inChn Number of input channels or predictor variables. Default is 3.
 #' @param nCls Number of classes being differentiated. For a binary classification,
 #' this can be either 1 or 2. If 2, the problem is treated as a multiclass problem,
@@ -3033,7 +3105,7 @@ defineUNet3p <- torch::nn_module(
 #' @param freezeEncoder TRUE or FALSE. Whether or not to freeze the encoder during training.
 #' The default is FALSE. If TRUE, only the decoder component is trained.
 #' @param avgImNetWeights TRUE or FALSE. If three predictor variables are provided and
-#' ImageNet weights are used, whether or not to use the original weights or average them.
+#' ImageNet weights are used, whether to average the stem weights (TRUE) or use the original weights (FALSE).
 #' If the input has more or fewer than 3 channels, the stem weights are always averaged
 #' regardless of this argument. Default is FALSE.
 #' @param actFunc Defines the activation function used in the decoder and bottleneck (note
@@ -3130,10 +3202,14 @@ defineEfficientUNetB2 <- torch::nn_module(
 
       orig_bn  <- self$base_model$features[[1]][[2]]
       orig_act <- self$base_model$features[[1]][[3]]
-      self$base_model$features[[1]] <- torch::nn_sequential(new_conv, orig_bn, orig_act)
+      # Assigning to a single element of an nn_sequential has no effect, so rebuild it
+      n_feats  <- length(self$base_model$features)
+      features <- lapply(seq_len(n_feats), function(i) self$base_model$features[[i]])
+      features[[1]] <- torch::nn_sequential(new_conv, orig_bn, orig_act)
+      self$base_model$features <- do.call(torch::nn_sequential, features)
 
-      cat("First conv rebuilt: weight size is now ",
-          self$base_model$features[[1]][[1]]$weight$size(), "\n")
+      message("First conv rebuilt: weight size is now ",
+              paste(self$base_model$features[[1]][[1]]$weight$size(), collapse = " "))
     }
 
     # --------------------------------------------------
@@ -3152,14 +3228,8 @@ defineEfficientUNetB2 <- torch::nn_module(
     self$e4  <- torch::nn_sequential(self$base_model$features[[4]])
     self$e5  <- torch::nn_sequential(self$base_model$features[[5]])
 
-    # Capture true encoder output widths
-    self$encChn <- c(
-      self$base_model$features[[1]][[1]]$out_channels,
-      self$base_model$features[[2]]$out_channels,
-      self$base_model$features[[3]]$out_channels,
-      self$base_model$features[[4]]$out_channels,
-      self$base_model$features[[5]]$out_channels
-    )
+    # Encoder output widths for EfficientNet-B2 stages 1-5
+    self$encChn <- c(32L, 16L, 24L, 48L, 88L)
 
     # --------------------------------------------------
     # Bottleneck: sequential stages 6-8 or ASPP
@@ -3168,13 +3238,17 @@ defineEfficientUNetB2 <- torch::nn_module(
     btn_out_chn <- if (useASPP) btnChn else 352L
 
     if (useASPP) {
-      self$btn <- geodl:::asppBlkR(
-        inChn          = self$encChn[5],
-        outChn         = btnChn,
-        dilChn         = dilChn,
-        dilRates       = dilRates,
-        actFunc        = actFunc,
-        negative_slope = negative_slope
+      # Pool to H/32, the resolution at which the decoder expects the bottleneck
+      self$btn <- torch::nn_sequential(
+        torch::nn_max_pool2d(kernel_size = 2, stride = 2),
+        geodl:::asppBlkR(
+          inChn          = self$encChn[5],
+          outChn         = btnChn,
+          dilChn         = dilChn,
+          dilRates       = dilRates,
+          actFunc        = actFunc,
+          negative_slope = negative_slope
+        )
       )
     } else {
       self$btn <- torch::nn_sequential(self$base_model$features[6:8])
@@ -3259,6 +3333,13 @@ defineEfficientUNetB2 <- torch::nn_module(
     }
   },
 
+  # Keep the batch normalization statistics of frozen layers fixed
+  train = function(mode = TRUE) {
+    out <- super$train(mode)
+    if (isTRUE(mode)) .evalFrozenBN(self)
+    invisible(out)
+  },
+
   get_param_groups = function(stageLRs = self$stageLRs) {
     if (is.null(stageLRs)) {
       return(list(list(params = unname(self$parameters))))
@@ -3295,8 +3376,7 @@ defineEfficientUNetB2 <- torch::nn_module(
     state <- torch::torch_load(path)
     if (encoderOnly) {
       pfx  <- c("e1.", "e2.", "e3.", "e4.", "e5.")
-      keep <- vapply(names(state), function(k) any(startsWith(k, pfx)), logical(1L))
-      self$load_state_dict(state[keep], strict = FALSE)
+      .loadPartialState(self, state, pfx)
     } else {
       self$load_state_dict(state)
     }
@@ -3313,7 +3393,7 @@ defineEfficientUNetB2 <- torch::nn_module(
 
 
 
-#' defineDLab
+#' Define a DeepLabv3+-style model
 #'
 #' Define a DeepLabv3+-style encoder-ASPP-decoder architecture for geospatial
 #' semantic segmentation.
@@ -3378,7 +3458,7 @@ defineEfficientUNetB2 <- torch::nn_module(
 #' @param negative_slope If actFunc = "lrelu", specifies the negative slope term.
 #' Default is 0.01.
 #' @param expRatio Inverted-bottleneck expansion ratio for "convnext" blocks. Default is 4.
-#' @return DLab model instance as torch nn_module
+#' @return DLab model instance as torch nn_module.
 #' @export
 defineDLab <- torch::nn_module(
   "DLab",
@@ -3477,6 +3557,13 @@ defineDLab <- torch::nn_module(
     # Classification head
     self$cls <- geodl:::classifierBlk(inChn = dcChn,
                                        nCls  = nCls)
+  },
+
+  # Keep the batch normalization statistics of frozen layers fixed
+  train = function(mode = TRUE) {
+    out <- super$train(mode)
+    if (isTRUE(mode)) .evalFrozenBN(self)
+    invisible(out)
   },
 
   forward = function(x) {

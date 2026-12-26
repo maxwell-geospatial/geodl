@@ -2,7 +2,7 @@
 % Please edit documentation in R/makeLSPs.R
 \name{makeTRI}
 \alias{makeTRI}
-\title{makeTRI}
+\title{Calculate a topographic roughness index (TRI) using torch}
 \usage{
 makeTRI(
   dtm,
@@ -10,41 +10,61 @@ makeTRI(
   roughRadius = 7,
   writeRaster = FALSE,
   outName,
-  device = "cpu"
+  device = "cpu",
+  blockRows = NULL
 )
 }
 \arguments{
 \item{dtm}{Input SpatRaster object representing bare earth surface elevations.}
 
-\item{cellSize}{Resolution of raster grid. Default is 1 m.}
+\item{cellSize}{Cell size of the DTM in map units. Included for consistency with the other terrain
+functions. It does not impact the result, since the window is defined using a count of cells. Default is 1.}
 
-\item{roughRadius}{radius of circular moving window. Default is 7 cells.}
+\item{roughRadius}{Radius, in cells, of the circular moving window. Default is 7.}
 
-\item{writeRaster}{TRUE or FALSE. Save output to disk. Default is TRUE.}
+\item{writeRaster}{TRUE or FALSE. Save output to disk. Default is FALSE.}
 
-\item{outName}{Name of output raster with full file path and extension.}
+\item{outName}{Name of output raster with full file path and extension. Only required if writeRaster = TRUE.}
 
 \item{device}{"cpu" or "cuda". Use "cuda" for GPU computation. Without using the GPU,
-implementation will not be significantly faster than using non-tensor-based computation.
-Defaults is "cpu".}
+the implementation will not be significantly faster than using non-tensor-based computation.
+Default is "cpu".}
+
+\item{blockRows}{Number of rows to process at a time. Larger rasters are processed in strips
+to limit memory use. This does not impact the results. Smaller values use less memory but are slower.
+Default is NULL, or selected automatically (around 1 million cells per strip).}
+}
+\value{
+Single-band SpatRaster object. If writeRaster = TRUE, the raster is also written to disk.
 }
 \description{
-Calculate a topographic roughness index (TRI) from a digital terrain model (DTM) using torch
+Calculate a topographic roughness index (TRI) from a digital terrain model (DTM) using torch. Larger values
+indicate rougher or steeper surfaces while a value of zero indicates a flat surface.
 }
 \details{
-Calculate a topographic roughness index (TPI) from a digital terrain model (DTM) using torch.
-Us calculated as the square root of the standard deviation of slope in a local moving window.
-Output can be noisy. Radii are specified using cell counts as opposed to map distance.
+TRI is calculated as the mean absolute difference in elevation between the center cell and the other
+cells in a circular moving window:
+\deqn{\mathrm{TRI} = \frac{1}{n} \sum_{i=1}^{n} |z_i - z_0|}{TRI = (1/n) * sum(|z_i - z0|)}
+where \eqn{z_0}{z0} is the elevation of the center cell and \eqn{z_i}{z_i} are the elevations of the
+\eqn{n}{n} cells within roughRadius cells of the center cell, not including the center cell. This is the measure
+described by Wilson et al. (2007) extended from a 3x3 window to a circular window of any radius.
+
+TRI is in the elevation units of the DTM. The radius is specified using a cell count as opposed to map distance.
+Cells along the edge of the raster are calculated by repeating the outermost rows and columns.
 }
 \examples{
 \dontrun{
 pth <- "OUTPUT PATH"
-dtm <- rast(paste0(pth, "dtm.tif"))
+dtm <- terra::rast(paste0(pth, "dtm.tif"))
 tri11 <- makeTRI(dtm,
-cellSize=1,
-roughRadius=11,
-writeRaster=TRUE,
-outName=paste0(pth, "tri11f.tif"),
-device="cuda")
+                 cellSize=1,
+                 roughRadius=11,
+                 writeRaster=TRUE,
+                 outName=paste0(pth, "tri11.tif"),
+                 device="cuda")
 }
+}
+\references{
+Wilson, M.F.J., O'Connell, B., Brown, C., Guinan, J.C. and Grehan, A.J., 2007. Multiscale terrain analysis of
+multibeam bathymetry data for habitat mapping on the continental slope. Marine Geodesy, 30(1-2), pp.3-35.
 }

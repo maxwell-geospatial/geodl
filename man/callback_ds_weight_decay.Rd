@@ -2,13 +2,13 @@
 % Please edit documentation in R/utilities.R
 \name{callback_ds_weight_decay}
 \alias{callback_ds_weight_decay}
-\title{callback_ds_weight_decay}
+\title{Decay deep supervision loss weights}
 \usage{
 callback_ds_weight_decay(weight_env, decay = "linear", primary_only_frac = 0.1)
 }
 \arguments{
 \item{weight_env}{A weight environment created by \code{make_ds_weights} and
-shared with \code{ds_loss}.}
+shared with \code{defineUnifiedFocalLossDS}.}
 
 \item{decay}{Character string, either \code{"linear"} (default) or
 \code{"cosine"}.}

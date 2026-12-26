@@ -2,7 +2,7 @@
 % Please edit documentation in R/viewChips.R
 \name{viewChips}
 \alias{viewChips}
-\title{viewChips}
+\title{View image chips and masks}
 \usage{
 viewChips(
   chpDF,
@@ -43,11 +43,11 @@ choose to only show chips that contained some pixels mapped to the positive clas
 The default is FALSE. This should be left to the default or set to FALSE if chips
 were generated using a method other than "Divided".}
 
-\item{cCnt}{Number of columns in the grid. Row X Column count must sum to the number
-of samples being displayed (nSamps). Default is 4.}
+\item{cCnt}{Number of columns in the grid. cCnt multiplied by rCnt should equal the number
+of samples being displayed (nSamps). If it is smaller, the extra samples are not shown and a
+warning is provided. Default is 4.}
 
-\item{rCnt}{Number of rows in the grid. Row X Column count must sum to the number
-of samples being displayed (nSamps). Default is 4.}
+\item{rCnt}{Number of rows in the grid. See cCnt. Default is 4.}
 
 \item{r}{Band number to map to the red channel. Default is 1 or the first channel.
 For gray scale or single-band images, assign the same index to all three bands.}
@@ -60,10 +60,10 @@ For gray scale or single-band images, assign the same index to all three bands.}
 
 \item{rescale}{TRUE or FALSE. Whether or not to rescale image data. Default is FALSE or no rescaling.}
 
-\item{rescaleVal}{If rescale is TRUE, value used to rescale data. For example, 255 could
-be used to rescale the chips from 0 to 1 to 0 to 255.}
+\item{rescaleVal}{If rescale is TRUE, value that the data are divided by. For example, 255 could
+be used to rescale the chips from a range of 0 to 255 to a range of 0 to 1. Default is 1.}
 
-\item{cCodes}{class indices as a vector of integer values equal in length to the number of
+\item{cCodes}{Class indices as a vector of integer values equal in length to the number of
 classes.}
 
 \item{cNames}{Vector of class names. Class names must be provided.}
@@ -79,15 +79,14 @@ reproducible (i.e., obtain the same samples). If FALSE, seed is ignored. Default
 }
 \value{
 Plot of image chip grid (if mode = "image"); plot of mask chip grid
-(if mode ="mask"); plot of image and mask chip grids (if model = "both").
+(if mode = "mask"); plot of image and mask chip grids (if mode = "both").
 }
 \description{
 Plot a grid of image and/or mask chips
 }
 \details{
 This function generates a plot of image chips and/or image masks. It serves
-as a means to visualize chips generated with the makeChips() or makeChipsMultiClass()
-function. It can be used as a check to make sure chips were generated as expected.
+as a means to visualize chips generated with the makeChips() function. It can be used as a check to make sure chips were generated as expected.
 }
 \examples{
 \dontrun{
@@ -109,7 +108,7 @@ viewChips(chpDF=chpDF,
                    "Woodland",
                    "Water",
                    "Road"),
-          cColor=c("gray",
+          cColors=c("gray",
                    "darksalmon",
                     "forestgreen",
                     "lightblue",

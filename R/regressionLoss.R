@@ -1,4 +1,4 @@
-#' defineRegressionLoss
+#' Define a regression loss
 #'
 #' Define a regression loss function for use in a luz training loop.
 #'
@@ -11,7 +11,7 @@
 #' \describe{
 #'   \item{\code{"mse"}}{Mean Squared Error.
 #'     \deqn{\frac{1}{n}\sum_{i}(\hat{y}_i - y_i)^2}
-#'     Penalises large errors quadratically. Sensitive to outliers because the
+#'     Penalizes large errors quadratically. Sensitive to outliers because the
 #'     squared term magnifies large residuals.}
 #'   \item{\code{"mae"}}{Mean Absolute Error.
 #'     \deqn{\frac{1}{n}\sum_{i}|\hat{y}_i - y_i|}
@@ -30,7 +30,7 @@
 #'     \deqn{\frac{1}{n}\sum_{i}\log\!\bigl(\cosh(\hat{y}_i - y_i)\bigr)}
 #'     Approximates \eqn{\tfrac{1}{2}r^2} for small residuals and
 #'     \eqn{|r| - \log 2} for large residuals. Doubly differentiable
-#'     everywhere, which benefits second-order optimisers and produces very
+#'     everywhere, which benefits second-order optimizers and produces very
 #'     smooth loss surfaces. Computed in a numerically stable form:
 #'     \eqn{|r| + \log(1 + e^{-2|r|}) - \log 2}.}
 #' }
@@ -39,7 +39,7 @@
 #'   (default), \code{"mae"}, \code{"huber"}, or \code{"log_cosh"}.
 #' @param delta Positive numeric scalar controlling the quadratic-to-linear
 #'   transition in the Huber loss. Residuals with absolute value below
-#'   \code{delta} are penalised quadratically; those above are penalised
+#'   \code{delta} are penalized quadratically; those above are penalized
 #'   linearly. Ignored for all other loss types. Default is \code{1.0}.
 #' @param reduction Character string controlling how element-wise losses are
 #'   aggregated across the batch. One of \code{"mean"} (default),

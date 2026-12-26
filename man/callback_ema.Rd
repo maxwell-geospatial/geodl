@@ -2,7 +2,7 @@
 % Please edit documentation in R/utilities.R
 \name{callback_ema}
 \alias{callback_ema}
-\title{callback_ema}
+\title{Maintain an exponential moving average of model weights}
 \usage{
 callback_ema(
   decay = 0.999,
@@ -48,7 +48,7 @@ EMA parameter values merged in is written to disk at the end of each epoch.
 The saved file is fully compatible with
 \code{model$load_state_dict(torch::torch_load(path))} and can be used
 directly for inference without any additional steps. Non-parameter buffers
-such as batch normalisation running statistics are taken from the live model
+such as batch normalization running statistics are taken from the live model
 and are not averaged, which is the standard EMA practice.
 
 The update rule applied after each training batch is:
@@ -59,6 +59,6 @@ the current training weights.
 
 During \code{warmup_steps} the shadow weights are set equal to the current
 training weights at every batch rather than applying the EMA rule. This
-prevents early random-initialisation values from being mixed into the
+prevents early random-initialization values from being mixed into the
 average.
 }

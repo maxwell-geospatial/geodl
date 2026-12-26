@@ -2,7 +2,7 @@
 % Please edit documentation in R/makeLSPs.R
 \name{makeHillshade}
 \alias{makeHillshade}
-\title{makeAspect}
+\title{Calculate a hillshade using torch}
 \usage{
 makeHillshade(
   dtm,
@@ -12,47 +12,78 @@ makeHillshade(
   doMD = FALSE,
   writeRaster = FALSE,
   outName,
-  device = "cpu"
+  device = "cpu",
+  blockRows = NULL
 )
 }
 \arguments{
 \item{dtm}{Input SpatRaster object representing bare earth surface elevations.}
 
-\item{cellSize}{Resolution of raster grid. Default is 1 m.}
+\item{cellSize}{Cell size of the DTM in map units. This is not read from the raster, so it must be
+set to match the input data. Elevations should be in the same units. Default is 1.}
 
-\item{sunAzimuth}{Direction of illuminating source as a compass direction. Default is 315-degrees or northwest.}
+\item{sunAzimuth}{Direction of illuminating source as a compass direction in degrees. Ignored if doMD = TRUE.
+Default is 315 degrees or northwest.}
 
-\item{sunAltitude}{Angle of illuminating source above the horizon from 0-degrees (horizon) to 90-degrees (zenith).
-Default is 45-degrees}
+\item{sunAltitude}{Angle of illuminating source above the horizon from 0 degrees (horizon) to 90 degrees (zenith).
+Default is 45 degrees.}
 
 \item{doMD}{TRUE or FALSE. Whether or not to generate a multidirectional hillshade. Default is FALSE.}
 
-\item{writeRaster}{TRUE or FALSE. Save output to disk. Default is TRUE.}
+\item{writeRaster}{TRUE or FALSE. Save output to disk. Default is FALSE.}
 
-\item{outName}{Name of output raster with full file path and extension.}
+\item{outName}{Name of output raster with full file path and extension. Only required if writeRaster = TRUE.}
 
 \item{device}{"cpu" or "cuda". Use "cuda" for GPU computation. Without using the GPU,
-implementation will not be significantly faster than using non-tensor-based computation.
-Defaults is "cpu".}
+the implementation will not be significantly faster than using non-tensor-based computation.
+Default is "cpu".}
+
+\item{blockRows}{Number of rows to process at a time. Larger rasters are processed in strips
+to limit memory use. This does not impact the results. Smaller values use less memory but are slower.
+Default is NULL, or selected automatically (around 1 million cells per strip).}
+}
+\value{
+Single-band SpatRaster object. If writeRaster = TRUE, the raster is also written to disk.
 }
 \description{
-Calculate a hillshde from a digital terrain model (DTM) using torch
+Calculate a hillshade from a digital terrain model (DTM) using torch. The user can specify an illuminating
+position using an azimuth and altitude or generate a multidirectional hillshade.
 }
 \details{
-Calculate a hillshade from a digital terrain model (DTM) using torch. User can specify a
-illuminating position using an aspect and altitude. A multidirectiontal hillshade is calculated by averaging
-hillshades with different sun positions ((north X 2Xnorthwest X west X southeast)/5.
+The rates of change in elevation toward the east (\eqn{p}{p}) and north (\eqn{q}{q}) are estimated from
+the 3x3 window around each cell using the method of Horn (1981). Where the elevations in the window are
+\deqn{\begin{array}{ccc} z_1 & z_2 & z_3 \\ z_4 & z_5 & z_6 \\ z_7 & z_8 & z_9 \end{array}}{z1 z2 z3 / z4 z5 z6 / z7 z8 z9 (rows from north to south)}
+with north at the top, and \eqn{c}{c} is the cell size:
+\deqn{p = \frac{\partial z}{\partial x} = \frac{(z_3 + 2z_6 + z_9) - (z_1 + 2z_4 + z_7)}{8c}}{p = dz/dx = ((z3 + 2*z6 + z9) - (z1 + 2*z4 + z7)) / (8*c)}
+\deqn{q = \frac{\partial z}{\partial y} = \frac{(z_1 + 2z_2 + z_3) - (z_7 + 2z_8 + z_9)}{8c}}{q = dz/dy = ((z1 + 2*z2 + z3) - (z7 + 2*z8 + z9)) / (8*c)}
+
+Where \eqn{S}{S} is slope (\eqn{\arctan\sqrt{p^2 + q^2}}{atan(sqrt(p^2 + q^2))}), \eqn{A}{A} is aspect
+(\eqn{\mathrm{atan2}(-p, -q)}{atan2(-p, -q)}), \eqn{Z}{Z} is the solar zenith angle (90 degrees minus
+sunAltitude), and \eqn{\phi}{phi} is sunAzimuth, with all angles converted to radians, the hillshade is
+calculated as:
+\deqn{H(\phi) = 255 \left(\cos Z \cos S + \sin Z \sin S \cos(\phi - A)\right)}{H(phi) = 255 * (cos(Z)*cos(S) + sin(Z)*sin(S)*cos(phi - A))}
+
+If doMD = TRUE, a multidirectional hillshade is calculated as a weighted average of hillshades illuminated from
+the north, northwest, west, and southeast, with the northwest given double weight. sunAzimuth is ignored,
+while sunAltitude is used for all directions:
+\deqn{H_{MD} = \frac{H(360) + 2H(315) + H(270) + H(135)}{5}}{H_MD = (H(360) + 2*H(315) + H(270) + H(135)) / 5}
+
+In both cases, the result is clamped to a range of 0 (dark) to 255 (bright). Cells along the edge of the raster are calculated by repeating the outermost rows and columns.
 }
 \examples{
 \dontrun{
 pth <- "OUTPUT PATH"
-dtm <- rast(paste0(pth, "dtm.tif"))
+dtm <- terra::rast(paste0(pth, "dtm.tif"))
 hsR <- makeHillshade(dtm,
-cellSize=1,
-sunAzimuth=315,
-sunAltitude=45,
-doMD = FALSE,
-writeRaster=TRUE,
-outName=paste0(pth, "hs.tif"), device="cuda")
+                     cellSize=1,
+                     sunAzimuth=315,
+                     sunAltitude=45,
+                     doMD=FALSE,
+                     writeRaster=TRUE,
+                     outName=paste0(pth, "hs.tif"),
+                     device="cuda")
 }
+}
+\references{
+Horn, B.K.P., 1981. Hill shading and the reflectance map. Proceedings of the IEEE, 69(1), pp.14-47.
 }

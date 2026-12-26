@@ -2,7 +2,7 @@
 % Please edit documentation in R/makeBoundaryDistance.R
 \name{makeBoundaryDistance}
 \alias{makeBoundaryDistance}
-\title{makeBoundaryDistance}
+\title{Make distance-to-class-boundary grids}
 \usage{
 makeBoundaryDistance(chipsDir, noDataValue = 0)
 }

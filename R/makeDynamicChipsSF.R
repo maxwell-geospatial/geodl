@@ -1,4 +1,4 @@
-#' makeDynamicChipsSF
+#' Define chip locations for dynamic generation
 #'
 #' Generate a vector point sf object of chip center locations for use with defineDynamicSegDataSet().
 #'
@@ -9,39 +9,43 @@
 #' which predictor variables are available.
 #'
 #' The input point layer must contain a "code" column of numeric class codes and a "class" column of
-#' text class names. The input polygon feature layer is used only as the mask source during training
-#' and is not required to share attributes with the point layer, but must also contain "code" and
-#' "class" columns if class-specific masking is expected downstream.
+#' text class names. The input polygon feature layer is used to generate the masks and must contain a
+#' "code" column of numeric class codes. Cells that are not inside of a polygon are assigned a code of 0.
 #'
 #' The extent can be cropped to avoid generating chips without a full set of cells available. We recommend
-#' cropping by a factor larger than 50% the width/height of the desired chip size.
+#' cropping by at least half of the width of the chips in map units. For example, chips with a size of 512 cells
+#' and a cell size of 2 m are 1,024 m wide, so the extent should be cropped by at least 512 m.
 #'
-#' The tool returns a sf dataframe with class name ("class"), class numeric code ("code"), path to the
+#' The function returns an sf dataframe with a unique chip number ("chipID"), class name ("class"), class numeric code ("code"), path to the
 #' image or predictor variables ("imgPth"), name of the image or predictor variables ("imgName"), the
 #' path to the input point layer ("pntPth"), the file name of the input point layer ("pntName"), the
 #' path to the input polygon features ("featPth"), the file name of the input polygon features
 #' ("featName"), the file path to the extent ("extentPth"), the file name for the extent ("extentName"),
 #' and the point geometry ("geometry").
+#'
 #' @param pntPth Full folder path or relative path to vector point layer defining chip centers. Must
 #' include final forward slash.
 #' @param pntName File name of point layer including file extension. Must contain "code" (numeric class
 #' code) and "class" (text class name) columns.
 #' @param featPth Full folder path or relative path to vector polygon features used as the mask source.
 #' Must include final forward slash.
-#' @param featName File name of polygon feature layer including file extension.
+#' @param featName File name of polygon feature layer including file extension. Must contain a "code"
+#' (numeric class code) column.
 #' @param extentPth Full folder path or relative path to vector extent. Must include final forward slash.
 #' @param extentName File name of extent including file extension.
-#' @param extentCrop Amount to crop extent to avoid edge effects. We recommend cropping
-#' the extent more than the size of the chips you will use to avoid chips with NA cells. Default is 50 cells.
+#' @param extentCrop Distance, in map units, by which to shrink the extent inward to avoid edge effects.
+#' The sign is ignored, so 50 and -50 both crop the extent by 50. We recommend at least half of the width
+#' of the chips in map units to avoid chips with NA cells. Default is 50. Use 0 for no cropping.
 #' @param imgPth Path to image or predictor variable raster data. Must include the final forward slash.
 #' @param imgName File name of image or predictor variable raster data including file extension.
-#' @param doBackground Whether or not to randomly select background cells. Default is FALSE.
-#' @param backgroundCnt Number of background cells to select.
-#' @param backgroundDist Minimum allowed distance between randomly selected background locations and
-#' boundaries of reference features.
-#' @param useSeed Whether or not to set a random seed for replicability. Default is FALSE.
-#' @param seed Random seed value.
-#' @param doShuffle Whether or not to shuffle the rows in the resulting table. Default is FALSE.
+#' @param doBackground TRUE or FALSE. Whether or not to add randomly selected background locations. Default is FALSE.
+#' @param backgroundCnt Number of background locations to select. Only required if doBackground = TRUE.
+#' @param backgroundDist Minimum allowed distance, in map units, between randomly selected background
+#' locations and reference features. Locations inside of features are never selected.
+#' Only required if doBackground = TRUE.
+#' @param useSeed TRUE or FALSE. Whether or not to set a random seed for replicability. Default is FALSE.
+#' @param seed Random seed value. Only required if useSeed = TRUE.
+#' @param doShuffle TRUE or FALSE. Whether or not to shuffle the rows in the resulting table. Default is FALSE.
 #' @importFrom graphics layout par
 #' @importFrom stats rnorm
 #' @return sf dataframe object of center locations for chip creation with associated information as attributes.
@@ -65,11 +69,18 @@ makeDynamicChipsSF <- function(pntPth,
   inPnt  <- sf::st_read(paste0(pntPth, pntName), quiet=TRUE) |>
     dplyr::select(code, class) |>
     sf::st_cast("POINT")
+  # Geometry column name varies by file format (e.g., "geom" for GeoPackages)
+  sf::st_geometry(inPnt) <- "geometry"
+  sf::st_agr(inPnt) <- "constant"
 
-  extent <- sf::st_read(paste0(extentPth, extentName), quiet=TRUE)
+  extent <- sf::st_read(paste0(extentPth, extentName), quiet=TRUE) |>
+    sf::st_geometry() |>
+    sf::st_union()
 
+  # Negative buffer shrinks the extent; abs() so that either sign crops
   if(extentCrop != 0){
-    bndB <- sf::st_buffer(extent, extentCrop)
+    bndB <- sf::st_buffer(extent, -abs(extentCrop))
+    if(all(sf::st_is_empty(bndB))) stop("No area remains after cropping the extent by extentCrop.")
   }else{
     bndB <- extent
   }
@@ -81,12 +92,29 @@ makeDynamicChipsSF <- function(pntPth,
     if(useSeed == TRUE){
       set.seed(seed)
     }
-    rndPts <- sf::st_sample(bndB, size = backgroundCnt*4) |> sf::st_cast("POINT") |> sf::st_sf()
-    sf::st_geometry(rndPts) <- "geometry"
-    rndPts <- sf::st_filter(rndPts, sf::st_buffer(bndB, backgroundDist), .predicate=sf::st_within, inverse=TRUE)
-    rndPts <- rndPts |> dplyr::sample_n(backgroundCnt)
-    rndPts <- rndPts |> dplyr::mutate(class = "Background", code = 0)
-    vC <- dplyr::bind_rows(vC, rndPts)
+
+    feats <- sf::st_read(paste0(featPth, featName), quiet=TRUE) |> sf::st_geometry()
+    if(sf::st_crs(feats) != sf::st_crs(bndB)) feats <- sf::st_transform(feats, sf::st_crs(bndB))
+
+    # Sample until enough points are far enough away from the reference features
+    rndPts <- NULL
+    for(i in 1:25){
+      cand <- sf::st_sample(bndB, size = backgroundCnt*4) |> sf::st_cast("POINT")
+      nearFeat <- lengths(sf::st_is_within_distance(cand, feats, dist = backgroundDist)) > 0
+      cand <- cand[!nearFeat]
+      rndPts <- if(is.null(rndPts)) cand else c(rndPts, cand)
+      if(length(rndPts) >= backgroundCnt) break
+    }
+    if(length(rndPts) < backgroundCnt){
+      warning("Only ", length(rndPts), " of ", backgroundCnt, " background locations could be placed at ",
+              "least ", backgroundDist, " map units from the reference features.")
+    }
+
+    if(length(rndPts) > 0){
+      rndPts <- sf::st_sf(geometry = rndPts[seq_len(min(backgroundCnt, length(rndPts)))]) |>
+        dplyr::mutate(class = "Background", code = 0)
+      vC <- dplyr::bind_rows(vC, rndPts)
+    }
   }
 
   vC <- vC |>

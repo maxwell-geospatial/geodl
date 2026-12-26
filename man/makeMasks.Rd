@@ -2,7 +2,7 @@
 % Please edit documentation in R/makeMasks.R
 \name{makeMasks}
 \alias{makeMasks}
-\title{makeMasks}
+\title{Make a raster mask from vector data}
 \usage{
 makeMasks(
   image,
@@ -23,7 +23,7 @@ Image is converted to a SpatRaster internally.}
 \item{features}{File name and full path or path relative to working directory
 for vector mask or label data. A field should be provided that differentiates
 classes using unique numeric codes. If the input features
-use a different coordinate reference system then the input image, the features
+use a different coordinate reference system than the input image, the features
 will be reprojected to match the image. Vector data are converted to a
 SpatVector object internally.}
 
@@ -31,8 +31,8 @@ SpatVector object internally.}
 to a defined vector extent. The default is FALSE.}
 
 \item{extent}{File name and full path or path relative to working directory for
-vector extent data. If the extent uses a different coordinate reference system
-then the input image, the features will be reprojected to match the image.
+vector extent data. Only required if crop = TRUE. If the extent uses a different coordinate reference system
+than the input image, the extent will be reprojected to match the image.
 Vector data are converted to a SpatVector object internally.}
 
 \item{field}{The name of the field in the feature vector data that differentiates
@@ -50,14 +50,14 @@ relative to working directory for image. This output will only be generated if
 the mode is set to "Both".}
 
 \item{outMask}{Mask output name in TIFF format (".tif") with full path or path
-relative to working directory for image. Output will be a single-band raster
+relative to working directory for mask. Output will be a single-band raster
 grid of class numeric codes.}
 
 \item{mode}{Either "Both" or "Mask". If "Both", a copy of the image will be made
 along with the generated raster mask. If "Mask", only the mask is produced. If
 you are experiencing issues with alignment between the image and associated mask,
 setting the mode to "Both" can alleviate this issue. However, this will result in
-more data being written to disk.}
+more data being written to disk. Default is "Both".}
 }
 \value{
 Single-band raster mask written to disk in TIFF format and, optionally,

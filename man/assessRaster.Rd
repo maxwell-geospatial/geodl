@@ -2,20 +2,21 @@
 % Please edit documentation in R/assessRaster.R
 \name{assessRaster}
 \alias{assessRaster}
-\title{assessRaster}
+\title{Assess predictions using raster grids}
 \usage{
 assessRaster(
   reference,
   predicted,
   multiclass = TRUE,
-  mappings = levels(as.factor(reference)),
-  decimals = 4
+  mappings = NULL,
+  decimals = 4,
+  cCodes = NULL
 )
 }
 \arguments{
 \item{reference}{SpatRaster object of reference class codes/indices.}
 
-\item{predicted}{SpatRaster object of reference class codes/indices.}
+\item{predicted}{SpatRaster object of predicted class codes/indices.}
 
 \item{multiclass}{TRUE or FALSE. If more than two classes are differentiated,
 use TRUE. If only two classes are differentiated and there are positive and
@@ -28,6 +29,10 @@ For a binary classification, it is assumed that the first class is "Background" 
 the second class is "Positive".}
 
 \item{decimals}{Number of decimal places to return for assessment metrics. Default is 4.}
+
+\item{cCodes}{Optional vector of numeric class codes in the same order as mappings. Only needed
+if a class does not occur in either raster. By default, all codes that occur in at least one of
+the rasters are used in ascending order.}
 }
 \value{
 List object containing the resulting metrics and ancillary information.
@@ -47,16 +52,14 @@ class aggregated F1-score, macroPA = macro-averaged class aggregated producer's
 accuracy or recall, and macroUA = macro-averaged class aggregated user's accuracy or
 precision), class-level user's accuracies or precisions ($userAccuracies),
 class-level producer's accuracies or recalls ($producerAccuracies), and class-level
-F1-scores ($F1Scores). For a binary case, the $Classes, $referenceCounts,
-$predictionCounts, and $confusionMatrix objects are also returned; however, the $aggMets
+F1-scores ($f1Scores). For a binary case, the $Classes, $referenceCounts,
+$predictionCounts, and $confusionMatrix objects are also returned; however, the $aggMetrics
 object is replaced with $Mets, which stores the following metrics: overall accuracy, recall,
 precision, specificity, negative predictive value (NPV), and F1-score.
 For binary cases, the second class is assumed to be the positive case.
 }
 \examples{
 if(requireNamespace("terra", quietly = TRUE)){
-require(torch)
-require(terra)
 #Multiclass example
 
 #Generate example data as SpatRasters

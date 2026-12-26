@@ -1,8 +1,9 @@
-url: https://maxwell-geospatial.github.io/geodl/
+url: https://wvview.org/geodl/
 
 template:
   bootstrap: 5
   bootswatch: flatly
+  math-rendering: mathjax
 
 home:
   title: geodl
@@ -125,6 +126,7 @@ reference:
   - callback_ema
   - callback_ds_weight_decay
   - callback_reconfigure_loss
+  - callback_edge_dist
   - callback_training_log
 
 - title: Reproducibility

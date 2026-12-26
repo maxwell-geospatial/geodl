@@ -2,7 +2,7 @@
 % Please edit documentation in R/makeLSPs.R
 \name{makeTPI}
 \alias{makeTPI}
-\title{makeTPI}
+\title{Calculate a topographic position index (TPI) using torch}
 \usage{
 makeTPI(
   dtm,
@@ -12,48 +12,69 @@ makeTPI(
   mode = "circle",
   writeRaster = FALSE,
   outName,
-  device = "cpu"
+  device = "cpu",
+  blockRows = NULL
 )
 }
 \arguments{
 \item{dtm}{Input SpatRaster object representing bare earth surface elevations.}
 
-\item{cellSize}{Resolution of raster grid. Default is 1 m.}
+\item{cellSize}{Cell size of the DTM in map units. Included for consistency with the other terrain
+functions. It does not impact the result, since the window is defined using a count of cells. Default is 1.}
 
-\item{innerRadius}{= Inner radius when using annulus moving window. Default is 2 cells.}
+\item{innerRadius}{Inner radius, in cells, when using an annulus moving window. Ignored if mode = "circle".
+Default is 2.}
 
-\item{outerRadius}{= Outer radius when using a circle or annulus moving window. Default is 10 cells.}
+\item{outerRadius}{Outer radius, in cells, when using a circle or annulus moving window. Default is 10.}
 
 \item{mode}{Either "circle" or "annulus". Default is "circle".}
 
-\item{writeRaster}{TRUE or FALSE. Save output to disk. Default is TRUE.}
+\item{writeRaster}{TRUE or FALSE. Save output to disk. Default is FALSE.}
 
-\item{outName}{Name of output raster with full file path and extension.}
+\item{outName}{Name of output raster with full file path and extension. Only required if writeRaster = TRUE.}
 
 \item{device}{"cpu" or "cuda". Use "cuda" for GPU computation. Without using the GPU,
-implementation will not be significantly faster than using non-tensor-based computation.
-Defaults is "cpu".}
+the implementation will not be significantly faster than using non-tensor-based computation.
+Default is "cpu".}
+
+\item{blockRows}{Number of rows to process at a time. Larger rasters are processed in strips
+to limit memory use. This does not impact the results. Smaller values use less memory but are slower.
+Default is NULL, or selected automatically (around 1 million cells per strip).}
+}
+\value{
+Single-band SpatRaster object. If writeRaster = TRUE, the raster is also written to disk.
 }
 \description{
-Calculate a topographic position index (TPI) from a digital terrain model (DTM) using torch
+Calculate a topographic position index (TPI) from a digital terrain model (DTM) using torch. Large, positive
+values indicate local topographic high points while large, negative values indicate topographic low points. Values
+near zero indicate flat areas or uniform slopes. Larger windows can characterize the hillslope position of a cell
+while smaller windows can capture local topographic variability.
 }
 \details{
-Calculate a topographic position index (TPI) from a digital terrain model (DTM) using torch. TPI is calculated
-as the center cell elevation minus the mean elevation in a local moving window. Large, positive values indicate local
-topographic high points while large, negative values indicate topographic low points. Near zero values indicate flat areas.
-Larger windows can characterize the hillslope position of a cell while smaller windows can capture local topographic variability.
-Radii are specified using cell counts as opposed to map distance.
+TPI is calculated as the center cell elevation minus the mean elevation in a local moving window:
+\deqn{\mathrm{TPI} = z_0 - \frac{1}{n} \sum_{i=1}^{n} z_i}{TPI = z0 - (1/n) * sum(z_i)}
+where \eqn{z_0}{z0} is the elevation of the center cell and \eqn{z_i}{z_i} are the elevations of the
+\eqn{n}{n} cells in the window. Where \eqn{d_i}{d_i} is the distance from the center cell in cells, the window
+includes the following cells:
+\itemize{
+\item mode = "circle": \eqn{d_i \le}{d_i <=} outerRadius. The center cell is included in the mean.
+\item mode = "annulus": innerRadius \eqn{\le d_i \le}{<= d_i <=} outerRadius.
+}
+
+TPI is in the elevation units of the DTM. Radii are specified using cell counts as opposed to map distance.
+Cells along the edge of the raster are calculated by repeating the outermost rows and columns.
 }
 \examples{
 \dontrun{
 pth <- "OUTPUT PATH"
-dtm <- rast(paste0(pth, "dtm.tif"))
-tpiA3_11 <- makeTPI(dtm,cellSize=1,
-innerRadius=3,
-outerRadius=11,
-mode="circle",
-writeRaster=TRUE,
-outName=paste0(pth, "tpiA3_11.tif"),
-device="cuda")
+dtm <- terra::rast(paste0(pth, "dtm.tif"))
+tpiA3_11 <- makeTPI(dtm,
+                    cellSize=1,
+                    innerRadius=3,
+                    outerRadius=11,
+                    mode="annulus",
+                    writeRaster=TRUE,
+                    outName=paste0(pth, "tpiA3_11.tif"),
+                    device="cuda")
 }
 }

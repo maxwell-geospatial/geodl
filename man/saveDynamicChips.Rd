@@ -2,7 +2,7 @@
 % Please edit documentation in R/saveDynamicChips.R
 \name{saveDynamicChips}
 \alias{saveDynamicChips}
-\title{saveDynamicChips}
+\title{Save dynamically generated chips to disk}
 \usage{
 saveDynamicChips(
   chipsSF,
@@ -18,7 +18,7 @@ saveDynamicChips(
 
 \item{chipSize}{size of chips to generate. Default is 512 (512-by-512 cells).}
 
-\item{cellSize}{cell size of input and output data. Default is 1 m.}
+\item{cellSize}{cell size of input and output data in map units. Default is 1.}
 
 \item{outDir}{full or relative path to output directory. Must include final forward slash in path.}
 

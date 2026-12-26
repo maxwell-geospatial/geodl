@@ -2,7 +2,7 @@
 % Please edit documentation in R/predictSpatial.R
 \name{predictSpatial}
 \alias{predictSpatial}
-\title{predictSpatial}
+\title{Predict to spatial data}
 \usage{
 predictSpatial(
   imgIn,
@@ -33,11 +33,11 @@ current working directory) or a SpatRaster object. Should have the same number
 of bands as the data used to train the model. Bands must also be in the same
 order.}
 
-\item{model}{instantiated model object as nn_module subclass as opposed to luz fitted object.
+\item{model}{Instantiated model object as nn_module subclass as opposed to luz fitted object.
 Make sure to place model in evaluation mode.}
 
 \item{predOut}{Name of output prediction with full path or path relative to
-the working directory. Must also include the file extension (e.g., ".tif).}
+the working directory. Must also include the file extension (e.g., ".tif").}
 
 \item{mode}{Either "multiclass" or "binary". Default is "multiclass". If model
 returns a single logit for the positive case, should be "binary". If two or more
@@ -57,7 +57,7 @@ activation is applied. Default is 0.5. If the rescaled logit is greater than or 
 to this threshold, pixel will be mapped to the positive case. Otherwise, it will be
 mapped to the negative or background class. This parameter is ignored for multiclass classification.}
 
-\item{doPad}{TRUE or FALSE. Whehter or not to add padding to chips. This is only necessary when using defineTerrainSeg().
+\item{doPad}{TRUE or FALSE. Whether or not to add padding to chips. This is only necessary when using defineTerrainSeg().
 Default is FALSE.}
 
 \item{predPad}{Only needed when using defineTerrainSeg() and doPad = TRUE. Should be the same
@@ -76,9 +76,10 @@ the number of classes being differentiated for a multiclass classification probl
 We recommend using the size of the image chips used to train the model. However,
 this is not strictly necessary.}
 
-\item{stride_x}{Stride in the x direction. We recommend using a 50\% overlap.}
+\item{stride_x}{Stride in the x direction. We recommend using a 50\% overlap. Strides larger than
+chpSize - 2*crop would leave gaps between chips and are reduced to that value with a warning.}
 
-\item{stride_y}{Stride in the y direction. We recommend using a 50\% overlap.}
+\item{stride_y}{Stride in the y direction. We recommend using a 50\% overlap. See stride_x.}
 
 \item{crop}{Number of rows and columns to crop from each side of the image chip
 to reduce edge effects. We recommend at least 20.}
@@ -86,7 +87,7 @@ to reduce edge effects. We recommend at least 20.}
 \item{nChn}{Number of input channels. Default is 3.}
 
 \item{normalize}{TRUE or FALSE. Whether to apply normalization. If FALSE,
-bMns and bSDs is ignored. Default is FALSE. If TRUE, you must provide bMns
+bMns and bSDs are ignored. Default is FALSE. If TRUE, you must provide bMns
 and bSDs. This should match the setting used in defineSegDataSet().}
 
 \item{bMns}{Vector of band means. Length should be the same as the number of bands.
@@ -106,7 +107,7 @@ this must be set to TRUE. Default is FALSE, or it is assumed that deep supervisi
 is not used.}
 }
 \value{
-A spatRast object and a raster grid saved to disk of predicted class
+A SpatRaster object and a raster grid saved to disk of predicted class
 indices (predType = "class"), logits (predType = "logit"), or rescaled logits
 (predType = "prob").
 }
@@ -119,8 +120,9 @@ trained semantic segmentation model. Can return either hard classifications, log
 rescaled logits with a sigmoid or softmax activation applied. Note that this package treats
 all problems as multiclass problems and does not differentiate between binary and multiclass
 classification. As a result, in our workflow the multiclass mode should be used. Result is written
-to disk and provided as a spatRaster object. If you are experiencing memory issues, you may need to
-break larger raster extents into smaller tiles for processing.
+to disk and provided as a SpatRaster object that references the file on disk. The image is read, predicted,
+and written one row of chips at a time. So, memory use depends on the width of the image and chpSize as
+opposed to the number of rows in the image. predOut cannot be the same file as the input image.
 }
 \examples{
 \dontrun{

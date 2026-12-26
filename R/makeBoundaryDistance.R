@@ -1,4 +1,4 @@
-#' makeBoundaryDistance
+#' Make distance-to-class-boundary grids
 #'
 #' Generate distance-to-class-boundary grids from mask chips
 #'
@@ -93,6 +93,12 @@ makeBoundaryDistance <- function(chipsDir, noDataValue = 0) {
 # Internal helper: compute distance-to-boundary raster from a single mask file.
 .calcBoundaryDist <- function(mFile, noDataValue = 0) {
   msk <- terra::rast(mFile)
+  # Chips written by makeChips() have no CRS. For small chips, terra assumes
+  # longitude/latitude, including when writing the file, so use a planar CRS for
+  # chips in pixel coordinates to obtain distances in pixels.
+  origCRS <- terra::crs(msk)
+  inPixels <- all(as.vector(terra::ext(msk)) == c(0, terra::ncol(msk), 0, terra::nrow(msk)))
+  if (origCRS == "" || (inPixels && terra::is.lonlat(msk))) terra::crs(msk) <- "local"
   w <- matrix(1, 3, 3)
   neighborMin <- terra::focal(msk, w = w, fun = "min", na.rm = TRUE)
   neighborMax <- terra::focal(msk, w = w, fun = "max", na.rm = TRUE)
@@ -103,8 +109,11 @@ makeBoundaryDistance <- function(chipsDir, noDataValue = 0) {
   if (all(is.na(terra::values(isBoundary)))) {
     out <- msk
     terra::values(out) <- noDataValue
+    terra::crs(out) <- origCRS
     return(out)
   }
 
-  terra::distance(isBoundary)
+  out <- terra::distance(isBoundary)
+  terra::crs(out) <- origCRS
+  out
 }

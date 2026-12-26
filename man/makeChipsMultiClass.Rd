@@ -2,7 +2,7 @@
 % Please edit documentation in R/makeChipsMultiClass.R
 \name{makeChipsMultiClass}
 \alias{makeChipsMultiClass}
-\title{makeChipsMultiClass}
+\title{Make multiclass image chips and masks (deprecated)}
 \usage{
 makeChipsMultiClass(
   image,
@@ -52,7 +52,7 @@ with:
 }
 \examples{
 \dontrun{
-# Deprecated — use makeChips() instead:
+# Deprecated. Use makeChips() instead:
 makeChips(image = "INPUT IMAGE NAME AND PATH",
           mask = "INPUT RASTER MASK NAME AND PATH",
           n_channels = 3,
